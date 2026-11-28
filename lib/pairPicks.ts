@@ -14,6 +14,29 @@ export interface Drawable {
   mediaType: "movie" | "tv";
   /** 0–1, 1 = top of the ranked pool */
   pairScore: number;
+  /** The one-line why; "Because …" reasons name a seed title (see seedOf) */
+  reason?: string;
+}
+
+/** Most picks in one draw that may share the same "Because …" seed reason */
+export const MAX_PER_SEED = 3;
+
+/**
+ * The seed behind a pick: its "Because you both loved X" reason. List-based
+ * reasons ("On both your lists") and mood reasons have no seed, so they're
+ * never capped.
+ */
+export function seedOf(c: { reason?: string }): string | null {
+  return c.reason?.startsWith("Because ") ? c.reason : null;
+}
+
+function seedCounts(items: readonly { reason?: string }[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const c of items) {
+    const s = seedOf(c);
+    if (s) counts.set(s, (counts.get(s) ?? 0) + 1);
+  }
+  return counts;
 }
 
 const keyOf = (c: Drawable) => `${c.mediaType}-${c.id}`;
@@ -35,6 +58,10 @@ export interface DrawOptions {
   avoid?: ReadonlySet<string>;
   /** Injected for tests; defaults to Math.random */
   random?: () => number;
+  /** Cap per seed reason in this draw (default MAX_PER_SEED); relaxed only if the pool can't fill `count` otherwise */
+  maxPerSeed?: number;
+  /** Titles already on screen that count towards the seed cap (a top-up) */
+  keep?: readonly { reason?: string }[];
 }
 
 /**
@@ -44,7 +71,13 @@ export interface DrawOptions {
  * strongest pick leads the row.
  */
 export function drawPairPicks<C extends Drawable>(pool: readonly C[], opts: DrawOptions = {}): C[] {
-  const { count = TONIGHT_COUNT, avoid = new Set<string>(), random = Math.random } = opts;
+  const {
+    count = TONIGHT_COUNT,
+    avoid = new Set<string>(),
+    random = Math.random,
+    maxPerSeed = MAX_PER_SEED,
+    keep = [],
+  } = opts;
 
   const seen = new Set<string>();
   const fresh: C[] = [];
@@ -56,25 +89,50 @@ export function drawPairPicks<C extends Drawable>(pool: readonly C[], opts: Draw
     (avoid.has(key) ? repeats : fresh).push(c);
   }
 
-  const drawn = drawFrom(fresh, count, random);
-  if (drawn.length < count) drawn.push(...drawFrom(repeats, count - drawn.length, random));
+  // One seed (e.g. "Because you both loved The Social Network") can't fill the
+  // grid: cap it, drawing fresh titles first, then repeats. Only if that still
+  // leaves the grid short is the cap lifted, so rows stay complete.
+  const counts = seedCounts(keep);
+  const drawn = drawFrom(fresh, count, random, maxPerSeed, counts);
+  if (drawn.length < count) drawn.push(...drawFrom(repeats, count - drawn.length, random, maxPerSeed, counts));
+  if (drawn.length < count) {
+    const taken = new Set(drawn.map(keyOf));
+    const rest = [...fresh, ...repeats].filter((c) => !taken.has(keyOf(c)));
+    drawn.push(...drawFrom(rest, count - drawn.length, random, Infinity, counts));
+  }
   return drawn.sort((a, b) => b.pairScore - a.pairScore);
 }
 
-function drawFrom<C extends Drawable>(items: readonly C[], count: number, random: () => number): C[] {
+function drawFrom<C extends Drawable>(
+  items: readonly C[],
+  count: number,
+  random: () => number,
+  maxPerSeed: number,
+  counts: Map<string, number>
+): C[] {
   const left = [...items];
   const out: C[] = [];
   while (out.length < count && left.length > 0) {
-    const weights = left.map((c) => drawWeight(c.pairScore));
-    const total = weights.reduce((a, b) => a + b, 0);
+    // Titles whose seed is already at the cap sit this round out
+    const open = (c: C) => {
+      const s = seedOf(c);
+      return !s || (counts.get(s) ?? 0) < maxPerSeed;
+    };
+    const eligible = left.filter(open);
+    if (eligible.length === 0) break;
+    const weights = eligible.map((c) => drawWeight(c.pairScore));
+    const total = weights.reduce((x, y) => x + y, 0);
     let r = random() * total;
     let i = 0;
-    while (i < left.length - 1 && r >= weights[i]) {
+    while (i < eligible.length - 1 && r >= weights[i]) {
       r -= weights[i];
       i++;
     }
-    out.push(left[i]);
-    left.splice(i, 1);
+    const chosen = eligible[i];
+    const s = seedOf(chosen);
+    if (s) counts.set(s, (counts.get(s) ?? 0) + 1);
+    out.push(chosen);
+    left.splice(left.indexOf(chosen), 1);
   }
   return out;
 }
@@ -117,7 +175,7 @@ export function refillPicks<C extends Drawable>(
   }
   const onScreen = new Set(kept.map(keyOf));
   const candidates = pool.filter((c) => !hidden.has(keyOf(c)) && !onScreen.has(keyOf(c)));
-  const extra = drawPairPicks(candidates, { count: count - kept.length, random });
+  const extra = drawPairPicks(candidates, { count: count - kept.length, random, keep: kept });
   return [...kept, ...extra].sort((a, b) => b.pairScore - a.pairScore);
 }
 

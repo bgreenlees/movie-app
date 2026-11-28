@@ -203,3 +203,49 @@ describe("ratingsNudge", () => {
     expect(ratingsNudge(Number.NaN)).toBeNull();
   });
 });
+
+describe("per-seed cap", () => {
+  const withReason = (id: number, score: number, reason: string) => ({ ...c(id, score), reason });
+  const SOCIAL = "Because you both loved The Social Network";
+
+  it("caps picks sharing one seed, even when that seed tops the pool", () => {
+    const pool = [
+      ...Array.from({ length: 20 }, (_, i) => withReason(i, 1 - i / 100, SOCIAL)),
+      ...Array.from({ length: 20 }, (_, i) => withReason(100 + i, 0.2, `Because you loved Film ${i % 5}`)),
+    ];
+    for (let seed = 1; seed <= 20; seed++) {
+      const picks = drawPairPicks(pool, { count: 14, random: seeded(seed) });
+      expect(picks).toHaveLength(14);
+      expect(picks.filter((p) => p.reason === SOCIAL).length).toBeLessThanOrEqual(3);
+      expect(new Set(picks.map((p) => p.reason)).size).toBeGreaterThan(1);
+    }
+  });
+
+  it("never caps list and mood reasons", () => {
+    const pool = Array.from({ length: 12 }, (_, i) => withReason(i, 0.5, "On both your lists"));
+    expect(drawPairPicks(pool, { count: 12, random: seeded(1) })).toHaveLength(12);
+  });
+
+  it("lifts the cap rather than leave the grid short", () => {
+    const pool = Array.from({ length: 10 }, (_, i) => withReason(i, 0.5, SOCIAL));
+    expect(drawPairPicks(pool, { count: 8, random: seeded(1) })).toHaveLength(8);
+  });
+
+  it("counts the cards kept on screen when topping up", () => {
+    const kept = [0, 1, 2].map((i) => withReason(i, 1, SOCIAL));
+    const pool = [
+      ...kept,
+      ...Array.from({ length: 5 }, (_, i) => withReason(10 + i, 1, SOCIAL)),
+      ...Array.from({ length: 5 }, (_, i) => withReason(20 + i, 0.1, "Popular right now")),
+    ];
+    const next = refillPicks(kept, pool, new Set(), { count: 6, random: seeded(3) });
+    expect(next).toHaveLength(6);
+    expect(next.filter((p) => p.reason === SOCIAL)).toHaveLength(3);
+  });
+
+  it("draws the requested count for any grid size", () => {
+    const pool = Array.from({ length: 120 }, (_, i) => c(i, (120 - i) / 120));
+    for (const n of [12, 14, 15, 22]) expect(drawPairPicks(pool, { count: n })).toHaveLength(n);
+    expect(nextShuffle(pool, new Set(), { count: 22 }).picks).toHaveLength(22);
+  });
+});

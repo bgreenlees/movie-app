@@ -40,11 +40,11 @@ export const JOINT_SEEDS = 3;
 /** C: total recommendation calls per request, joint seeds first, then each person's Loves */
 export const REC_CALLS_MAX = 8;
 /** C: recommendations kept, best seed count first */
-export const REC_POOL_SIZE = 30;
-/** D: discover pages per media type (2 × 2 = 4 discover calls) */
-export const DISCOVER_PAGES = [1, 2] as const;
+export const REC_POOL_SIZE = 50;
+/** D: discover pages per media type (3 × 2 = 6 discover calls, cached) */
+export const DISCOVER_PAGES = [1, 2, 3] as const;
 /** D: size of the blended discover pool */
-export const DISCOVER_POOL_SIZE = 40;
+export const DISCOVER_POOL_SIZE = 80;
 /**
  * Title-details lookups per request (each is 24 h cached by the TMDB client),
  * shared out by source so no source can starve another: want lists first,
@@ -54,7 +54,7 @@ export const DISCOVER_POOL_SIZE = 40;
 export const FACTS_SHARES = { wants: 12, recs: 8, discover: 10 } as const;
 export const FACTS_BUDGET = FACTS_SHARES.wants + FACTS_SHARES.recs + FACTS_SHARES.discover;
 /** Size of the ranked pool returned to the client */
-export const PAIR_POOL_SIZE = 60;
+export const PAIR_POOL_SIZE = 120;
 
 // ── Inputs ───────────────────────────────────────────────────────────────────
 
