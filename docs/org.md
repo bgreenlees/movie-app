@@ -61,12 +61,11 @@ The budget is the owner's plan usage per 5-hour window, read by `scripts/factory
 
 | Who | Share of a window (daytime) | Notes |
 |---|---|---|
-| Chief of Staff | ≤ 10% | short replies, fresh session each window |
-| Recommendation Lead (its own session) | ≤ 20% | top priority as of 2026-11-28 |
+| Owner-facing sessions: the Chief of Staff **or** a lead | ≤ 25% combined | Both run on Opus. The owner usually works with one at a time, so they share one allowance; whichever the owner is talking to uses it. Short replies; restart from docs rather than letting a conversation grow long. |
 | Pipeline work (specialists) | the rest | the CoS orders the queue; a lead's issues get the priority the owner gave its domain |
 
 - A lead checks `scripts/factory/usage.sh` when it starts and before any long piece of work. Above the even line, it finishes the current thought, saves its state and stops.
-- A lead session on Opus **counts as the one Opus slot** (`MAX_OPUS=1`). The launch command in [factory.md](factory.md#leads-launch-and-resume) writes the marker file so `dispatch.sh` sees it.
+- A lead session on Opus **counts as the one Opus slot** (`MAX_OPUS=1`) only while it is **actively working**; an open, idle session costs nothing and blocks nothing. The launch command in [factory.md](factory.md#leads-launch-and-resume) writes the marker file so `dispatch.sh` sees it. (The Chief of Staff's own session is not counted.)
 - Overnight, the CoS's pacer runs the queued pipeline work; leads don't run overnight unless the owner asks.
 - Shares are a starting point. The CoS reports actual use in the digest, and the owner changes them.
 
