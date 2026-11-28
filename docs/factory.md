@@ -1,6 +1,6 @@
 # Agent factory
 
-How work flows from idea to production, and which agent does what. Role definitions live in `.claude/agents/`; shared rules are in CLAUDE.md ("Agent factory").
+How work flows from idea to production, and which agent does what. Role definitions live in `.claude/agents/`; shared rules are in CLAUDE.md ("Agent factory"). Who decides what (owner, Chief of Staff, leads) is in [`docs/org.md`](org.md).
 
 ## Flow
 ```
@@ -14,7 +14,8 @@ idea ──► issue (owner) ──► [planner: spec + task breakdown, for big 
 ## Roles
 | Role | Writes | Tools | Default model | Runs |
 |---|---|---|---|---|
-| Coordinator | merges, issues | all | Opus, medium | always (session on `main`) |
+| Coordinator (Chief of Staff) | merges, issues, daily digest | all | Opus, medium | always (session on `main`) |
+| Lead (e.g. `recommendation-lead`) | `docs/leads/<lead>/*`, its domain docs, specs, issues | read + web + docs | Opus | owner-opened sessions; see [Leads](#leads-launch-and-resume) |
 | Planner | `docs/specs/*` | read + web + docs | Opus, high | once per large feature |
 | Worker | code + tests | all, in own worktree | Sonnet (Opus for design-heavy) | one per issue |
 | Researcher | `docs/reviews/*`, `docs/research/*` | read + web + docs | Opus, high | spikes, reviews, audits |
@@ -25,6 +26,35 @@ idea ──► issue (owner) ──► [planner: spec + task breakdown, for big 
 **No design by the coordinator** (owner rule, 2026-11-28). Beyond minor layout, every mockup or screen redesign goes to a **designer** agent (`dispatch.sh <n> designer`). The designer starts from real screenshots of today's screens (Playwright at 390px and 1280px), keeps the Cinema dark design system, changes only what the issue asks, and hands a worker a spec to build from. If the budget is short, queue the design issue; don't draw it yourself.
 
 Escalate: start at the default, and relaunch at higher effort or on Opus after a failed attempt. Stop and ask the owner after 3.
+
+## Chief of Staff duties
+
+The coordinator is the **Chief of Staff (CoS)** in the exec-team model ([`docs/org.md`](org.md)). On top of the runbook below:
+
+- **Run the pipeline for the leads.** Watch #102 for `Ready for dispatch: #N` comments from leads, and dispatch in the owner's priority order. Leads don't launch agents.
+- **Merge leads' state PRs** (`lead/<lead>` branches, docs only) after a read, so their docs on `main` stay current.
+- **Share out the budget** per [org.md, Budget](org.md#budget), and report each lead's use in the digest.
+- **Settle conflicts** between leads (slots, files, overlapping domains). Only real trade-offs go to the owner, as one question with a recommendation.
+- **Daily digest:** one dated comment on #102 (`Digest YYYY-MM-DD`), repeated as the first message when the owner next opens the coordinator. Format in [org.md, Daily digest](org.md#daily-digest); each lead's line is the status line at the top of its `state.md`.
+- Don't do a lead's domain thinking. Route recommendation questions to the Recommendation Lead.
+
+## Leads: launch and resume
+
+A lead session is opened by the **owner** (it reports to them), not dispatched per issue. Each lead has one long-lived Orca worktree, `lead-<domain>`, and keeps its state in `docs/leads/<domain>/`, so any session can be closed and a fresh one resumes from the docs.
+
+**First time** (from the main checkout, in a terminal):
+```sh
+mkdir -p "${TMPDIR:-/tmp}/factory-briefs" && echo opus > "${TMPDIR:-/tmp}/factory-briefs/lead-recommendation.model"
+orca worktree create --name lead-recommendation --no-parent --agent claude --model opus \
+  --prompt "You are the Recommendation Lead. Read .claude/agents/recommendation-lead.md and follow its start routine."
+```
+The first line marks the session as Opus so `dispatch.sh` counts it against `MAX_OPUS` (a lead on Opus uses the one Opus slot).
+
+Or in the Orca app: new worktree from `main` named `lead-recommendation`, agent Claude, model Opus, and paste the same one-line prompt (still run the first line above so the Opus slot is counted).
+
+**Resume** (any later day): open the `lead-recommendation` worktree in Orca and start a new Claude chat with the same one-line prompt. Start a new chat rather than continuing a long one: the lead's start routine reads its docs, so a fresh chat loses nothing and costs far less. From a terminal: `orca agent launch --agent claude --model opus --worktree name:lead-recommendation --prompt "<same prompt>"`.
+
+**Stop**: ask the lead to "save state and stop". It updates `state.md`, pushes `lead/recommendation` and updates its state PR. Then close the chat.
 
 ## Coordinator runbook
 
