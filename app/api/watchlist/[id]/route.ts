@@ -10,6 +10,14 @@ import {
   parseWatchType,
   readJsonObject,
 } from "@/lib/validation";
+import {
+  STALE_WRITE_ATTEMPTS,
+  applyLegacyChange,
+  entryState,
+  isStaleWrite,
+  movieWriteData,
+  unchangedSince,
+} from "@/lib/entryState";
 
 export async function PATCH(
   req: NextRequest,
@@ -39,34 +47,57 @@ export async function PATCH(
       if (r && !r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
     }
 
-    // Verify the entry belongs to the user
-    const existingEntry = await prisma.watchlistEntry.findUnique({
-      where: { id },
-    });
+    // Read, compute the new state, then write only if the row is still as read (otherwise
+    // re-read and retry): `status` is derived from the flags, so a stale read must not win.
+    for (let attempt = 0; attempt < STALE_WRITE_ATTEMPTS; attempt++) {
+      // Verify the entry belongs to the user
+      const existingEntry = await prisma.watchlistEntry.findUnique({
+        where: { id },
+      });
 
-    if (!existingEntry || existingEntry.userId !== userId) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+      if (!existingEntry || existingEntry.userId !== userId) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+
+      // Status and rating go through lib/entryState.ts so the flags and `status` stay in step.
+      // The stored status and rating come out exactly as before the flags existed.
+      const stateChange = status?.ok || rating?.ok;
+      const stateData = stateChange
+        ? movieWriteData(
+            applyLegacyChange("movie", entryState("movie", existingEntry), existingEntry.status, {
+              ...(status?.ok && { status: status.value }),
+              ...(rating?.ok && { rating: rating.value }),
+            })
+          )
+        : {};
+
+      try {
+        const entry = await prisma.watchlistEntry.update({
+          where: {
+            id,
+            userId,
+            ...(stateChange && unchangedSince("movie", existingEntry)),
+          },
+          data: {
+            ...stateData,
+            ...(status?.ok && status.value === "WATCHED" && { watchedAt: new Date() }),
+            ...(status?.ok && status.value === "WANT_TO_WATCH" && { watchedAt: null }),
+            ...(platform?.ok && { platform: platform.value }),
+            ...(watchType?.ok && { watchType: watchType.value }),
+            ...(review?.ok && { review: review.value }),
+          },
+          include: {
+            movie: true,
+          },
+        });
+        return NextResponse.json({ entry });
+      } catch (error) {
+        if (stateChange && isStaleWrite(error)) continue;
+        throw error;
+      }
     }
 
-    const entry = await prisma.watchlistEntry.update({
-      where: {
-        id,
-      },
-      data: {
-        ...(status?.ok && { status: status.value }),
-        ...(status?.ok && status.value === "WATCHED" && { watchedAt: new Date() }),
-        ...(status?.ok && status.value === "WANT_TO_WATCH" && { watchedAt: null }),
-        ...(platform?.ok && { platform: platform.value }),
-        ...(watchType?.ok && { watchType: watchType.value }),
-        ...(rating?.ok && { rating: rating.value }),
-        ...(review?.ok && { review: review.value }),
-      },
-      include: {
-        movie: true,
-      },
-    });
-
-    return NextResponse.json({ entry });
+    return NextResponse.json({ error: "The entry changed, please try again" }, { status: 409 });
   } catch (error) {
     console.error("Update watchlist error:", error);
     return NextResponse.json(

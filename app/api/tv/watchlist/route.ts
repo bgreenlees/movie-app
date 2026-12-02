@@ -13,6 +13,7 @@ import {
   parseReview,
   readJsonObject,
 } from "@/lib/validation";
+import { applyLegacyChange, emptyState, entryState, tvWriteData } from "@/lib/entryState";
 
 export async function GET(req: NextRequest) {
   try {
@@ -100,23 +101,32 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Upsert watchlist entry (allow updating if already exists)
+    // Upsert watchlist entry (allow updating if already exists). The status and rating sent
+    // overwrite the row's, as before; the flags come from lib/entryState.ts so they match. Only
+    // `seen` depends on the existing row (kept when the title was seen before), so a stale read
+    // here can't change the stored status or rating.
+    const legacy = { status: statusResult.value, rating: rating.value };
+    const existing = await prisma.tVWatchlistEntry.findUnique({
+      where: { userId_tvShowId: { userId, tvShowId } },
+    });
+    const createState = tvWriteData(applyLegacyChange("tv", emptyState(), legacy.status, legacy));
+    const updateState = existing
+      ? tvWriteData(applyLegacyChange("tv", entryState("tv", existing), existing.status, legacy))
+      : createState;
     const entry = await prisma.tVWatchlistEntry.upsert({
       where: { userId_tvShowId: { userId, tvShowId } },
       create: {
         userId,
         tvShowId,
-        status: statusResult.value,
+        ...createState,
         platform: platform.value,
-        rating: rating.value,
         review: review.value,
         currentSeason: currentSeason.value,
         currentEpisode: currentEpisode.value,
       },
       update: {
-        status: statusResult.value,
+        ...updateState,
         platform: platform.value,
-        rating: rating.value,
         review: review.value,
         currentSeason: currentSeason.value,
         currentEpisode: currentEpisode.value,

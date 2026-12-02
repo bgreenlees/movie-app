@@ -21,6 +21,7 @@ vi.mock("@/lib/tmdb", () => ({ tmdb: { getMovieDetails: m.getMovieDetails } }));
 // The Vitest setup has no "@/" alias, so map the pure helpers to the real modules.
 vi.mock("@/lib/concurrency", () => import("../../../lib/concurrency"));
 vi.mock("@/lib/onboarding", () => import("../../../lib/onboarding"));
+vi.mock("@/lib/entryState", () => import("../../../lib/entryState"));
 
 import { POST } from "./route";
 
@@ -59,6 +60,15 @@ describe("POST /api/onboarding", () => {
     expect(res.status).toBe(200);
     expect(m.getMovieDetails.mock.calls.map((c) => c[0])).toEqual([155]);
     expect(m.upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it("stores picks as WATCHED + ♥ with matching flags, on create and on update", async () => {
+    m.movieFind.mockResolvedValue({ id: 603 });
+    await post({ movieIds: [603] });
+    const { create, update } = m.upsert.mock.calls[0][0];
+    const loved = { status: "WATCHED", rating: 3, inQueue: false, seen: true, notForMe: false };
+    expect(create).toMatchObject({ ...loved, userId: "u1", movieId: 603 });
+    expect(update).toEqual(loved);
   });
 
   it("caps concurrent TMDB calls", async () => {

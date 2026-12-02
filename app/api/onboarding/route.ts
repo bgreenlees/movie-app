@@ -4,6 +4,10 @@ import { prisma } from "@/lib/db";
 import { tmdb } from "@/lib/tmdb";
 import { createLimiter } from "@/lib/concurrency";
 import { parseOnboardingIds } from "@/lib/onboarding";
+import { applyLegacyChange, emptyState, movieWriteData } from "@/lib/entryState";
+
+// An onboarding pick: seen and ♥ (stored as WATCHED + rating 3).
+const LOVED = movieWriteData(applyLegacyChange("movie", emptyState(), "WATCHED", { status: "WATCHED", rating: 3 }));
 
 // TMDB detail lookups in flight at once for one request (same reasoning as mood-picks).
 const TMDB_CONCURRENCY = 5;
@@ -43,17 +47,17 @@ export async function POST(req: NextRequest) {
           });
         }
 
-        // Create entry — skip silently if it already exists
+        // Create the entry, or mark an existing one seen + ♥. Either way it's stored as
+        // WATCHED with rating 3, as before; the flags don't depend on the existing row.
         await prisma.watchlistEntry.upsert({
           where: { userId_movieId: { userId, movieId } },
           create: {
             userId,
             movieId,
-            status: "WATCHED",
-            rating: 3,
+            ...LOVED,
             watchedAt: new Date(),
           },
-          update: { rating: 3, status: "WATCHED" },
+          update: LOVED,
         });
       })
     );

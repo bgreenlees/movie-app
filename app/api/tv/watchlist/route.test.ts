@@ -4,13 +4,14 @@ const m = vi.hoisted(() => ({
   auth: vi.fn(),
   prisma: {
     tVShow: { findUnique: vi.fn(), create: vi.fn() },
-    tVWatchlistEntry: { upsert: vi.fn(), findMany: vi.fn() },
+    tVWatchlistEntry: { upsert: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
   },
 }));
 vi.mock("@/lib/auth", () => ({ auth: m.auth }));
 vi.mock("@/lib/db", () => ({ prisma: m.prisma }));
 vi.mock("@/lib/tmdb", () => ({ tmdb: { getTVShowDetails: vi.fn() } }));
 vi.mock("@/lib/validation", () => import("../../../../lib/validation"));
+vi.mock("@/lib/entryState", () => import("../../../../lib/entryState"));
 
 import { POST } from "./route";
 
@@ -22,6 +23,7 @@ beforeEach(() => {
   m.auth.mockResolvedValue({ user: { id: "u1" } });
   m.prisma.tVShow.findUnique.mockResolvedValue({ id: 1399 });
   m.prisma.tVWatchlistEntry.upsert.mockResolvedValue({ id: "t1" });
+  m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue(null);
 });
 
 describe("POST /api/tv/watchlist validation", () => {
@@ -45,5 +47,23 @@ describe("POST /api/tv/watchlist validation", () => {
     expect(m.prisma.tVWatchlistEntry.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ create: expect.objectContaining({ status: "WATCHING", currentSeason: 2, currentEpisode: 5, rating: null }) })
     );
+  });
+
+  it("writes flags that match the status, on create and on update", async () => {
+    await post({ tvShowId: 1399, status: "WANT_TO_WATCH" });
+    const { create, update } = m.prisma.tVWatchlistEntry.upsert.mock.calls[0][0];
+    const want = { status: "WANT_TO_WATCH", rating: null, inQueue: true, seen: false, notForMe: false, watching: false };
+    expect(create).toMatchObject(want);
+    expect(update).toMatchObject(want);
+  });
+
+  it("still overwrites status and rating on an existing row, keeping that it was seen", async () => {
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue({
+      id: "t1", userId: "u1", status: "WATCHED", rating: 3, inQueue: false, seen: true, notForMe: false, watching: false,
+    });
+    await post({ tvShowId: 1399, status: "WANT_TO_WATCH" });
+    expect(m.prisma.tVWatchlistEntry.upsert.mock.calls[0][0].update).toMatchObject({
+      status: "WANT_TO_WATCH", rating: null, inQueue: true, seen: true, notForMe: false, watching: false,
+    });
   });
 });

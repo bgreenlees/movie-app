@@ -12,6 +12,7 @@ vi.mock("@/lib/db", () => ({ prisma: m.prisma }));
 vi.mock("@/lib/tmdb", () => ({ tmdb: { getMovieDetails: vi.fn() } }));
 // The Vitest setup has no "@/" alias, so map the pure helpers to the real modules.
 vi.mock("@/lib/validation", () => import("../../../lib/validation"));
+vi.mock("@/lib/entryState", () => import("../../../lib/entryState"));
 
 import { POST } from "./route";
 
@@ -54,7 +55,18 @@ describe("POST /api/watchlist validation", () => {
   it("defaults status to WANT_TO_WATCH", async () => {
     await post({ movieId: 550 });
     expect(m.prisma.watchlistEntry.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: "WANT_TO_WATCH" }) })
+      expect.objectContaining({ data: expect.objectContaining({ status: "WANT_TO_WATCH", inQueue: true, seen: false, notForMe: false }) })
     );
+  });
+
+  it("stores the flags that match the status and rating sent", async () => {
+    await post({ movieId: 550, status: "NOT_INTERESTED", rating: 1 });
+    expect(m.prisma.watchlistEntry.create.mock.calls[0][0].data).toMatchObject({
+      status: "NOT_INTERESTED", rating: 1, inQueue: false, seen: true, notForMe: true,
+    });
+    await post({ movieId: 550, status: "WATCHED" });
+    expect(m.prisma.watchlistEntry.create.mock.calls[1][0].data).toMatchObject({
+      status: "WATCHED", rating: null, inQueue: false, seen: true, notForMe: false,
+    });
   });
 });

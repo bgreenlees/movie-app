@@ -227,3 +227,27 @@ export function entryWriteData(
 export function entryWriteData(kind: EntryKind, state: EntryState) {
   return kind === "movie" ? movieWriteData(state) : tvWriteData(state);
 }
+
+/**
+ * `where` fields that match the row only while it's still as it was read. A write computed from a
+ * row's state adds these, so two quick requests (e.g. rate, then "watched") can't overwrite each
+ * other with stale flags: the second one finds no match, re-reads and tries again.
+ */
+export function unchangedSince<R extends StoredEntry>(kind: EntryKind, row: R) {
+  return {
+    status: row.status as R["status"],
+    rating: row.rating,
+    inQueue: row.inQueue === true,
+    seen: row.seen === true,
+    notForMe: row.notForMe === true,
+    ...(kind === "tv" ? { watching: row.watching === true } : {}),
+  };
+}
+
+/** Prisma's "record to update not found" (the row changed or was deleted since it was read). */
+export function isStaleWrite(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { code?: unknown }).code === "P2025";
+}
+
+/** How many times a PATCH re-reads and retries when the row changed under it. */
+export const STALE_WRITE_ATTEMPTS = 3;
