@@ -4,7 +4,10 @@
 --
 -- Safe to run more than once. It only touches rows that
 --   (a) have no flags yet (all false: created before the columns existed, or by old code), or
---   (b) have flags that disagree with `status` (old code changed the status after a backfill).
+--   (b) have flags that disagree with `status` (old code changed the status after a backfill), or
+--   (c) break a flag rule: a rating without `seen` (old code rated the row after a backfill), or
+--       for TV, `watching` without `in_queue`.
+-- So every row the checks below reject is one these UPDATEs repair.
 -- New code always writes flags and status together, so it never leaves either kind behind, and
 -- this never overwrites a row new code wrote. It never changes `status`, `rating` or any other
 -- column, and never deletes a row.
@@ -22,6 +25,7 @@ UPDATE watchlist_entries SET
   not_for_me = (status = 'NOT_INTERESTED'),
   seen       = (status = 'WATCHED' OR rating IS NOT NULL)
 WHERE (NOT in_queue AND NOT seen AND NOT not_for_me)
+   OR (rating IS NOT NULL AND NOT seen)
    OR status::text <>
       CASE WHEN not_for_me THEN 'NOT_INTERESTED' WHEN in_queue THEN 'WANT_TO_WATCH' ELSE 'WATCHED' END;
 
@@ -31,6 +35,8 @@ UPDATE tv_watchlist_entries SET
   not_for_me = (status = 'NOT_INTERESTED'),
   seen       = (status = 'WATCHED' OR rating IS NOT NULL)
 WHERE (NOT in_queue AND NOT seen AND NOT not_for_me AND NOT watching)
+   OR (rating IS NOT NULL AND NOT seen)
+   OR (watching AND NOT in_queue)
    OR status::text <>
       CASE WHEN not_for_me THEN 'NOT_INTERESTED' WHEN watching THEN 'WATCHING'
            WHEN in_queue THEN 'WANT_TO_WATCH' ELSE 'WATCHED' END;

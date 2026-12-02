@@ -26,6 +26,31 @@ function backfill(kind: EntryKind, row: { status: string; rating: number | null 
   return { ...row, ...flagsFromStatus(kind, row.status, row.rating) };
 }
 
+type StoredRow = { status: string; rating: number | null; inQueue: boolean; seen: boolean; notForMe: boolean; watching: boolean };
+
+/** The backfill SQL's WHERE clause: does it rewrite this already-flagged row? */
+function sqlRewrites(kind: EntryKind, r: StoredRow): boolean {
+  const noFlags = !r.inQueue && !r.seen && !r.notForMe && (kind === "movie" || !r.watching);
+  const ratedUnseen = r.rating !== null && !r.seen;
+  const watchingUnqueued = kind === "tv" && r.watching && !r.inQueue;
+  return noFlags || ratedUnseen || watchingUnqueued || legacyStatus(kind, r) !== r.status;
+}
+
+/** The backfill SQL run over a row that may already have flags. */
+function rerunBackfill(kind: EntryKind, r: StoredRow): StoredRow {
+  return sqlRewrites(kind, r) ? { ...r, ...flagsFromStatus(kind, r.status, r.rating) } : r;
+}
+
+/** The SQL's post-backfill checks: true when the row would make them fail. */
+function sqlCheckRejects(kind: EntryKind, r: StoredRow): boolean {
+  const drift = legacyStatus(kind, r) !== r.status;
+  const invalid =
+    (!r.inQueue && !r.seen && !r.notForMe) ||
+    (r.rating !== null && !r.seen) ||
+    (kind === "tv" && r.watching && !r.inQueue);
+  return drift || invalid;
+}
+
 function isValid(kind: EntryKind, s: EntryState): boolean {
   if (s.rating !== null && !s.seen) return false;
   if (s.watching && !s.inQueue) return false;
@@ -66,6 +91,46 @@ describe("backfill → entryFlags → legacyStatus round-trips every status × r
     expect(flagsFromStatus("movie", "WATCHED", null)).toEqual({ inQueue: false, seen: true, notForMe: false, watching: false });
     expect(flagsFromStatus("movie", "NOT_INTERESTED", 2)).toEqual({ inQueue: false, seen: true, notForMe: true, watching: false });
     expect(flagsFromStatus("movie", "NOT_INTERESTED", null)).toEqual({ inQueue: false, seen: false, notForMe: true, watching: false });
+  });
+});
+
+describe("re-running the backfill on rows old code edited after the first run", () => {
+  it("repairs a queued row that old code rated without setting seen", () => {
+    // WANT_TO_WATCH backfilled with no rating, then old code added rating 3: flags still say unseen
+    const row: StoredRow = { status: "WANT_TO_WATCH", rating: 3, inQueue: true, seen: false, notForMe: false, watching: false };
+    expect(sqlCheckRejects("movie", row)).toBe(true);
+    const fixed = rerunBackfill("movie", row);
+    expect(fixed).toEqual({ ...row, seen: true });
+    expect(sqlCheckRejects("movie", fixed)).toBe(false);
+    // The app reads it the same way even before the SQL runs
+    expect(entryFlags("movie", row)).toEqual({ inQueue: true, seen: true, notForMe: false, watching: false });
+    expect(entryWriteData("movie", entryState("movie", row))).toMatchObject({ status: "WANT_TO_WATCH", rating: 3, seen: true });
+  });
+
+  it("repairs a TV row with watching but not queued", () => {
+    const row: StoredRow = { status: "WATCHING", rating: null, inQueue: false, seen: false, notForMe: false, watching: true };
+    expect(sqlCheckRejects("tv", row)).toBe(true);
+    expect(sqlCheckRejects("tv", rerunBackfill("tv", row))).toBe(false);
+    expect(entryFlags("tv", row)).toEqual(flagsFromStatus("tv", "WATCHING", null));
+  });
+
+  it("every flag combination the checks reject is one the backfill repairs", () => {
+    const bools = [false, true];
+    for (const [kind, statuses] of KINDS) {
+      for (const status of statuses) {
+        for (const rating of RATINGS) {
+          for (const inQueue of bools) for (const seen of bools) for (const notForMe of bools) {
+            for (const watching of kind === "tv" ? bools : [false]) {
+              const row: StoredRow = { status, rating, inQueue, seen, notForMe, watching };
+              const after = rerunBackfill(kind, row);
+              expect(sqlCheckRejects(kind, after), `${kind} ${JSON.stringify(row)}`).toBe(false);
+              expect(after.status).toBe(status);
+              expect(after.rating).toBe(rating);
+            }
+          }
+        }
+      }
+    }
   });
 });
 

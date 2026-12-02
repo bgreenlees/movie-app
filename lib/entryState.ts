@@ -73,8 +73,10 @@ export function legacyStatus(kind: EntryKind, flags: EntryFlags): LegacyStatus {
 
 /**
  * The row's flags. Derived from `status` + `rating` when the row hasn't been backfilled yet
- * (all flags false) or when the flags disagree with `status`, which only happens if code from
- * before this change edited the row after the backfill. In both cases `status` is the truth.
+ * (all flags false), when the flags disagree with `status`, or when they break a rule (a rating
+ * without `seen`, or `watching` without `inQueue`). The last two only happen if code from before
+ * this change edited the row after the backfill. In every case `status` + `rating` are the truth.
+ * Same conditions as the backfill SQL's WHERE clauses.
  */
 export function entryFlags(kind: EntryKind, row: StoredEntry): EntryFlags {
   const stored: EntryFlags = {
@@ -84,7 +86,8 @@ export function entryFlags(kind: EntryKind, row: StoredEntry): EntryFlags {
     watching: kind === "tv" && row.watching === true,
   };
   const allFalse = !stored.inQueue && !stored.seen && !stored.notForMe && !stored.watching;
-  if (allFalse || legacyStatus(kind, stored) !== row.status) {
+  const broken = (row.rating !== null && !stored.seen) || (stored.watching && !stored.inQueue);
+  if (allFalse || broken || legacyStatus(kind, stored) !== row.status) {
     return flagsFromStatus(kind, row.status, row.rating);
   }
   return stored;
