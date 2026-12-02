@@ -23,10 +23,10 @@ export function parseId(v: unknown, field: string): Result<number> {
   return isInt(v) && v > 0 ? ok(v) : fail(`${field} must be a positive integer`);
 }
 
-/** Integer 1–5, or null when cleared / absent. */
+/** Integer 1–3 (👎 / 👍 / ♥), or null when cleared / absent. */
 export function parseRating(v: unknown): Result<number | null> {
   if (v === null || v === undefined) return ok(null);
-  return isInt(v) && v >= 1 && v <= 5 ? ok(v) : fail("rating must be an integer between 1 and 5");
+  return isInt(v) && v >= 1 && v <= 3 ? ok(v) : fail("rating must be an integer between 1 and 3");
 }
 
 function parseText(v: unknown, field: string, max: number): Result<string | null> {

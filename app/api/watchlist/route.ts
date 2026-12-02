@@ -13,7 +13,8 @@ import {
   parseWatchType,
   readJsonObject,
 } from "@/lib/validation";
-import { applyLegacyChange, emptyState, movieWriteData } from "@/lib/entryState";
+import { emptyState, movieWriteData } from "@/lib/entryState";
+import { RATED_ORDER, hasFlags, movieListWhere, parseFlags, parseList, resolveChange, withFlags } from "@/lib/listRequest";
 
 export async function GET(req: NextRequest) {
   try {
@@ -25,25 +26,31 @@ export async function GET(req: NextRequest) {
 
     const userId = session.user.id as string;
     const searchParams = req.nextUrl.searchParams;
-    const status = searchParams.get("status") || "WANT_TO_WATCH";
+    const listResult = parseList("movie", searchParams.get("list"));
+    if (!listResult.ok) return NextResponse.json({ error: listResult.error }, { status: 400 });
+    const list = listResult.value;
+    const rawStatus = searchParams.get("status");
+    if (list && rawStatus) {
+      return NextResponse.json({ error: "Send list or status, not both" }, { status: 400 });
+    }
+    const status = rawStatus || "WANT_TO_WATCH";
     // Reject unknown statuses up front; passing an arbitrary string to Prisma
     // makes the query throw and surfaces as a 500 instead of a 400.
-    if (!(Object.values(WatchStatus) as string[]).includes(status)) {
+    if (!list && !(Object.values(WatchStatus) as string[]).includes(status)) {
       return NextResponse.json({ error: "Invalid status" }, { status: 400 });
     }
 
-    const entries = await prisma.watchlistEntry.findMany({
+    const rows = await prisma.watchlistEntry.findMany({
       where: {
         userId,
-        status: status as WatchStatus,
+        ...(list ? movieListWhere(list) : { status: status as WatchStatus }),
       },
       include: {
         movie: true,
       },
-      orderBy: {
-        addedAt: "desc",
-      },
+      orderBy: list === "rated" ? [RATED_ORDER, { addedAt: "desc" }] : { addedAt: "desc" },
     });
+    const entries = rows.map((r) => withFlags("movie", r));
 
     return NextResponse.json({ entries });
   } catch (error) {
@@ -68,10 +75,12 @@ export async function POST(req: NextRequest) {
     if (!body.ok) return NextResponse.json({ error: body.error }, { status: 400 });
 
     const movieIdResult = parseId(body.value.movieId, "movieId");
+    // `status` is optional. Without it (and without the new flags) a title is added to the queue.
     const statusResult =
       body.value.status === undefined || body.value.status === null
-        ? ({ ok: true, value: "WANT_TO_WATCH" } as const)
+        ? ({ ok: true, value: undefined } as const)
         : parseEnum(body.value.status, Object.values(WatchStatus), "status");
+    const flagsResult = parseFlags("movie", body.value);
     const platformResult = parsePlatform(body.value.platform);
     const watchTypeResult = parseWatchType(body.value.watchType);
     const ratingResult = parseRating(body.value.rating);
@@ -79,6 +88,7 @@ export async function POST(req: NextRequest) {
     if (
       !movieIdResult.ok ||
       !statusResult.ok ||
+      !flagsResult.ok ||
       !platformResult.ok ||
       !watchTypeResult.ok ||
       !ratingResult.ok ||
@@ -87,6 +97,7 @@ export async function POST(req: NextRequest) {
       const error = firstError(
         movieIdResult,
         statusResult,
+        flagsResult,
         platformResult,
         watchTypeResult,
         ratingResult,
@@ -96,6 +107,16 @@ export async function POST(req: NextRequest) {
     }
     const movieId = movieIdResult.value;
     const status = statusResult.value;
+    const flags = flagsResult.value;
+    const useFlags = hasFlags(flags);
+    const state = resolveChange("movie", emptyState(), "WANT_TO_WATCH", {
+      status: status ?? (useFlags ? undefined : "WANT_TO_WATCH"),
+      rating: ratingResult.value,
+      flags,
+    });
+    if (state === "delete") {
+      return NextResponse.json({ error: "Nothing to add: set inQueue, seen or notForMe" }, { status: 400 });
+    }
 
     // Check if movie already exists in user's watchlist
     const existingEntry = await prisma.watchlistEntry.findUnique({
@@ -136,19 +157,20 @@ export async function POST(req: NextRequest) {
       data: {
         userId,
         movieId: movieId,
-        // Flags and `status` together (lib/entryState.ts); stores the status and rating sent.
-        ...movieWriteData(applyLegacyChange("movie", emptyState(), status, { status, rating: ratingResult.value })),
+        // Flags and `status` together (lib/entryState.ts). Old clients (status / rating only) get
+        // exactly the status and rating they sent.
+        ...movieWriteData(state),
         platform: platformResult.value,
         watchType: watchTypeResult.value,
         review: reviewResult.value,
-        watchedAt: status === "WATCHED" ? new Date() : null,
+        watchedAt: (useFlags ? state.seen : status === "WATCHED") ? new Date() : null,
       },
       include: {
         movie: true,
       },
     });
 
-    return NextResponse.json({ entry }, { status: 201 });
+    return NextResponse.json({ entry: withFlags("movie", entry) }, { status: 201 });
   } catch (error) {
     console.error("Add to watchlist error:", error);
     return NextResponse.json(

@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   auth: vi.fn(),
-  prisma: { watchlistEntry: { findUnique: vi.fn(), update: vi.fn() } },
+  prisma: { watchlistEntry: { findUnique: vi.fn(), update: vi.fn(), deleteMany: vi.fn() } },
 }));
 vi.mock("@/lib/auth", () => ({ auth: m.auth }));
 vi.mock("@/lib/db", () => ({ prisma: m.prisma }));
 vi.mock("@/lib/validation", () => import("../../../../lib/validation"));
 vi.mock("@/lib/entryState", () => import("../../../../lib/entryState"));
+vi.mock("@/lib/listRequest", () => import("../../../../lib/listRequest"));
 
 import { PATCH } from "./route";
 
@@ -113,5 +114,61 @@ describe("PATCH /api/watchlist/[id] validation", () => {
     const data = m.prisma.watchlistEntry.update.mock.calls[0][0].data;
     expect(data.status).toBe("WATCHED");
     expect(data.watchedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("PATCH /api/watchlist/[id] new fields", () => {
+  it("rates and queues at once: seen, still queued, status WANT_TO_WATCH", async () => {
+    m.prisma.watchlistEntry.findUnique.mockResolvedValue(row({ status: "WATCHED", inQueue: false, seen: true }));
+    await patch({ rating: 3, inQueue: true });
+    const data = m.prisma.watchlistEntry.update.mock.calls[0][0].data;
+    expect(data).toMatchObject({ rating: 3, status: "WANT_TO_WATCH", inQueue: true, seen: true, notForMe: false });
+    expect(data).not.toHaveProperty("watchedAt"); // already seen
+  });
+
+  it("marking seen sets watchedAt, un-marking clears it", async () => {
+    await patch({ seen: true, inQueue: false });
+    expect(m.prisma.watchlistEntry.update.mock.calls[0][0].data).toMatchObject({ status: "WATCHED", seen: true, inQueue: false });
+    expect(m.prisma.watchlistEntry.update.mock.calls[0][0].data.watchedAt).toBeInstanceOf(Date);
+
+    m.prisma.watchlistEntry.findUnique.mockResolvedValue(row({ status: "WATCHED", inQueue: false, seen: true }));
+    await patch({ seen: false, inQueue: true });
+    expect(m.prisma.watchlistEntry.update.mock.calls[1][0].data).toMatchObject({ status: "WANT_TO_WATCH", seen: false, watchedAt: null });
+  });
+
+  it("taking an unseen title off the queue deletes the row (guarded by the state it was read in)", async () => {
+    m.prisma.watchlistEntry.deleteMany.mockResolvedValue({ count: 1 });
+    const res = await patch({ inQueue: false, review: "ignored" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(m.prisma.watchlistEntry.deleteMany).toHaveBeenCalledWith({
+      where: { id: "e1", userId: "u1", status: "WANT_TO_WATCH", rating: null, inQueue: true, seen: false, notForMe: false },
+    });
+    expect(m.prisma.watchlistEntry.update).not.toHaveBeenCalled();
+  });
+
+  it("retries the delete when the row changed meanwhile", async () => {
+    m.prisma.watchlistEntry.deleteMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+    const res = await patch({ inQueue: false });
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(m.prisma.watchlistEntry.deleteMany).toHaveBeenCalledTimes(2);
+  });
+
+  it("taking a seen title off the queue keeps it, as watched", async () => {
+    m.prisma.watchlistEntry.findUnique.mockResolvedValue(row({ rating: 2, seen: true }));
+    await patch({ inQueue: false });
+    expect(m.prisma.watchlistEntry.update.mock.calls[0][0].data).toMatchObject({ status: "WATCHED", rating: 2, inQueue: false, seen: true });
+  });
+
+  it("rejects non-boolean flags and ratings above 3", async () => {
+    for (const body of [{ inQueue: 1 }, { seen: "true" }, { notForMe: null }, { rating: 4 }]) {
+      expect((await patch(body)).status).toBe(400);
+    }
+    expect(m.prisma.watchlistEntry.update).not.toHaveBeenCalled();
+  });
+
+  it("returns the flags on the entry", async () => {
+    m.prisma.watchlistEntry.update.mockResolvedValue({ id: "e1", status: "WANT_TO_WATCH", rating: 3, inQueue: true, seen: true, notForMe: false });
+    expect((await (await patch({ rating: 3 })).json()).entry).toMatchObject({ inQueue: true, seen: true, notForMe: false });
   });
 });

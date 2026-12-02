@@ -21,12 +21,12 @@ describe("parseId", () => {
 });
 
 describe("parseRating", () => {
-  it.each([1, 3, 5])("accepts %s", (v) => expect(parseRating(v)).toEqual({ ok: true, value: v }));
+  it.each([1, 2, 3])("accepts %s", (v) => expect(parseRating(v)).toEqual({ ok: true, value: v }));
   it("treats null/undefined as cleared", () => {
     expect(parseRating(null)).toEqual({ ok: true, value: null });
     expect(parseRating(undefined)).toEqual({ ok: true, value: null });
   });
-  it.each([0, 6, 999, -1, 2.5, "3", NaN])("rejects %s", (v) => expect(parseRating(v).ok).toBe(false));
+  it.each([0, 4, 5, 6, 999, -1, 2.5, "3", NaN])("rejects %s", (v) => expect(parseRating(v).ok).toBe(false));
   it("names the field", () => {
     expect(parseRating(999)).toMatchObject({ error: expect.stringContaining("rating") });
   });

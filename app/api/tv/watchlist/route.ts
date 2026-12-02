@@ -13,7 +13,8 @@ import {
   parseReview,
   readJsonObject,
 } from "@/lib/validation";
-import { applyLegacyChange, emptyState, entryState, tvWriteData } from "@/lib/entryState";
+import { emptyState, entryState, tvWriteData, unchangedSince } from "@/lib/entryState";
+import { RATED_ORDER, hasFlags, parseFlags, parseList, resolveChange, tvListWhere, withFlags } from "@/lib/listRequest";
 
 export async function GET(req: NextRequest) {
   try {
@@ -22,20 +23,27 @@ export async function GET(req: NextRequest) {
 
     const userId = session.user.id as string;
     const status = req.nextUrl.searchParams.get("status");
+    const listResult = parseList("tv", req.nextUrl.searchParams.get("list"));
+    if (!listResult.ok) return NextResponse.json({ error: listResult.error }, { status: 400 });
+    const list = listResult.value;
+    if (list && status) {
+      return NextResponse.json({ error: "Send list or status, not both" }, { status: 400 });
+    }
     // Reject unknown statuses up front; passing an arbitrary string to Prisma
     // makes the query throw and surfaces as a 500 instead of a 400.
     if (status && !(Object.values(TVWatchStatus) as string[]).includes(status)) {
       return NextResponse.json({ error: "Invalid status" }, { status: 400 });
     }
 
-    const entries = await prisma.tVWatchlistEntry.findMany({
+    const rows = await prisma.tVWatchlistEntry.findMany({
       where: {
         userId,
-        ...(status ? { status: status as TVWatchStatus } : {}),
+        ...(list ? tvListWhere(list) : status ? { status: status as TVWatchStatus } : {}),
       },
       include: { tvShow: true },
-      orderBy: { updatedAt: "desc" },
+      orderBy: list === "rated" ? [RATED_ORDER, { updatedAt: "desc" }] : { updatedAt: "desc" },
     });
+    const entries = rows.map((r) => withFlags("tv", r));
 
     return NextResponse.json({ entries });
   } catch (error) {
@@ -54,20 +62,24 @@ export async function POST(req: NextRequest) {
     if (!body.ok) return NextResponse.json({ error: body.error }, { status: 400 });
     const b = body.value;
     const tvShowIdResult = parseId(b.tvShowId, "tvShowId");
+    // `status` is optional. Without it (and without the new flags) a show is added to the queue.
     const statusResult =
       b.status === undefined || b.status === null
-        ? ({ ok: true, value: "WANT_TO_WATCH" } as const)
+        ? ({ ok: true, value: undefined } as const)
         : parseEnum(b.status, Object.values(TVWatchStatus), "status");
+    const flagsResult = parseFlags("tv", b);
+    // Fields left out are kept on an existing row (an add never wipes a rating or progress).
     const platform = parsePlatform(b.platform);
-    const rating = parseRating(b.rating);
+    const rating = b.rating === undefined ? undefined : parseRating(b.rating);
     const review = parseReview(b.review);
     const currentSeason = parseProgress(b.currentSeason, "currentSeason");
     const currentEpisode = parseProgress(b.currentEpisode, "currentEpisode");
     if (
       !tvShowIdResult.ok ||
       !statusResult.ok ||
+      !flagsResult.ok ||
       !platform.ok ||
-      !rating.ok ||
+      (rating && !rating.ok) ||
       !review.ok ||
       !currentSeason.ok ||
       !currentEpisode.ok
@@ -75,8 +87,9 @@ export async function POST(req: NextRequest) {
       const error = firstError(
         tvShowIdResult,
         statusResult,
+        flagsResult,
         platform,
-        rating,
+        ...(rating ? [rating] : []),
         review,
         currentSeason,
         currentEpisode
@@ -101,40 +114,60 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Upsert watchlist entry (allow updating if already exists). The status and rating sent
-    // overwrite the row's, as before; the flags come from lib/entryState.ts so they match. Only
-    // `seen` depends on the existing row (kept when the title was seen before), so a stale read
-    // here can't change the stored status or rating.
-    const legacy = { status: statusResult.value, rating: rating.value };
-    const existing = await prisma.tVWatchlistEntry.findUnique({
-      where: { userId_tvShowId: { userId, tvShowId } },
-    });
-    const createState = tvWriteData(applyLegacyChange("tv", emptyState(), legacy.status, legacy));
-    const updateState = existing
-      ? tvWriteData(applyLegacyChange("tv", entryState("tv", existing), existing.status, legacy))
-      : createState;
+    // Upsert watchlist entry (adding a show that's already on a list updates it). Flags and
+    // `status` are written together (lib/entryState.ts). Old clients (status / rating only) get
+    // the status and rating they sent; new ones get the flag rules, where "nothing left" deletes.
+    const flags = flagsResult.value;
+    const change = {
+      status: statusResult.value ?? (hasFlags(flags) ? undefined : ("WANT_TO_WATCH" as const)),
+      rating: rating?.value,
+      flags,
+    };
+    const progress = {
+      ...(b.platform !== undefined && { platform: platform.value }),
+      ...(b.review !== undefined && { review: review.value }),
+      ...(b.currentSeason !== undefined && { currentSeason: currentSeason.value }),
+      ...(b.currentEpisode !== undefined && { currentEpisode: currentEpisode.value }),
+    };
+    const where = { userId_tvShowId: { userId, tvShowId } };
+    const existing = await prisma.tVWatchlistEntry.findUnique({ where });
+    const next = resolveChange(
+      "tv",
+      existing ? entryState("tv", existing) : emptyState(),
+      existing ? existing.status : "WANT_TO_WATCH",
+      change,
+    );
+    if (next === "delete") {
+      if (!existing) {
+        return NextResponse.json({ error: "Nothing to add: set inQueue, seen, notForMe or watching" }, { status: 400 });
+      }
+      const { count } = await prisma.tVWatchlistEntry.deleteMany({
+        where: { id: existing.id, userId, ...unchangedSince("tv", existing) },
+      });
+      if (count === 0) {
+        return NextResponse.json({ error: "The entry changed, please try again" }, { status: 409 });
+      }
+      return NextResponse.json({ deleted: true });
+    }
     const entry = await prisma.tVWatchlistEntry.upsert({
-      where: { userId_tvShowId: { userId, tvShowId } },
+      where,
       create: {
         userId,
         tvShowId,
-        ...createState,
+        ...tvWriteData(next),
         platform: platform.value,
         review: review.value,
         currentSeason: currentSeason.value,
         currentEpisode: currentEpisode.value,
       },
       update: {
-        ...updateState,
-        platform: platform.value,
-        review: review.value,
-        currentSeason: currentSeason.value,
-        currentEpisode: currentEpisode.value,
+        ...tvWriteData(next),
+        ...progress,
       },
       include: { tvShow: true },
     });
 
-    return NextResponse.json({ entry }, { status: 201 });
+    return NextResponse.json({ entry: withFlags("tv", entry) }, { status: 201 });
   } catch (error) {
     console.error("TV watchlist add error:", error);
     return NextResponse.json({ error: "Failed to add TV show to watchlist" }, { status: 500 });
