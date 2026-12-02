@@ -10,6 +10,14 @@ import {
   parseReview,
   readJsonObject,
 } from "@/lib/validation";
+import {
+  STALE_WRITE_ATTEMPTS,
+  applyLegacyChange,
+  entryState,
+  isStaleWrite,
+  tvWriteData,
+  unchangedSince,
+} from "@/lib/entryState";
 
 export async function PATCH(
   req: NextRequest,
@@ -37,25 +45,46 @@ export async function PATCH(
       if (r && !r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
     }
 
-    const existing = await prisma.tVWatchlistEntry.findUnique({ where: { id } });
-    if (!existing || existing.userId !== userId) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    // Read, compute the new state, then write only if the row is still as read (otherwise
+    // re-read and retry): `status` is derived from the flags, so a stale read must not win.
+    for (let attempt = 0; attempt < STALE_WRITE_ATTEMPTS; attempt++) {
+      const existing = await prisma.tVWatchlistEntry.findUnique({ where: { id } });
+      if (!existing || existing.userId !== userId) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+
+      // Status and rating go through lib/entryState.ts so the flags and `status` stay in step.
+      // The stored status and rating come out exactly as before the flags existed.
+      const stateChange = status?.ok || rating?.ok;
+      const stateData = stateChange
+        ? tvWriteData(
+            applyLegacyChange("tv", entryState("tv", existing), existing.status, {
+              ...(status?.ok && { status: status.value }),
+              ...(rating?.ok && { rating: rating.value }),
+            })
+          )
+        : {};
+
+      try {
+        const entry = await prisma.tVWatchlistEntry.update({
+          where: { id, userId, ...(stateChange && unchangedSince("tv", existing)) },
+          data: {
+            ...stateData,
+            ...(platform?.ok && { platform: platform.value }),
+            ...(review?.ok && { review: review.value }),
+            ...(currentSeason?.ok && { currentSeason: currentSeason.value }),
+            ...(currentEpisode?.ok && { currentEpisode: currentEpisode.value }),
+          },
+          include: { tvShow: true },
+        });
+        return NextResponse.json({ entry });
+      } catch (error) {
+        if (stateChange && isStaleWrite(error)) continue;
+        throw error;
+      }
     }
 
-    const entry = await prisma.tVWatchlistEntry.update({
-      where: { id },
-      data: {
-        ...(status?.ok && { status: status.value }),
-        ...(platform?.ok && { platform: platform.value }),
-        ...(rating?.ok && { rating: rating.value }),
-        ...(review?.ok && { review: review.value }),
-        ...(currentSeason?.ok && { currentSeason: currentSeason.value }),
-        ...(currentEpisode?.ok && { currentEpisode: currentEpisode.value }),
-      },
-      include: { tvShow: true },
-    });
-
-    return NextResponse.json({ entry });
+    return NextResponse.json({ error: "The entry changed, please try again" }, { status: 409 });
   } catch (error) {
     console.error("TV watchlist update error:", error);
     return NextResponse.json({ error: "Failed to update TV watchlist entry" }, { status: 500 });

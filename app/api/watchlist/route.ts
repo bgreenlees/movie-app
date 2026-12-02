@@ -13,6 +13,7 @@ import {
   parseWatchType,
   readJsonObject,
 } from "@/lib/validation";
+import { applyLegacyChange, emptyState, movieWriteData } from "@/lib/entryState";
 
 export async function GET(req: NextRequest) {
   try {
@@ -135,10 +136,10 @@ export async function POST(req: NextRequest) {
       data: {
         userId,
         movieId: movieId,
-        status,
+        // Flags and `status` together (lib/entryState.ts); stores the status and rating sent.
+        ...movieWriteData(applyLegacyChange("movie", emptyState(), status, { status, rating: ratingResult.value })),
         platform: platformResult.value,
         watchType: watchTypeResult.value,
-        rating: ratingResult.value,
         review: reviewResult.value,
         watchedAt: status === "WATCHED" ? new Date() : null,
       },
