@@ -27,6 +27,7 @@ model User {
   decideSessionsStarted DecideSession[]
   decideVotes           DecideVote[]
   connectionInvites     ConnectionInvite[]
+  rateSkips             RateSkip[]
 
   @@map("users")
 }
@@ -90,7 +91,12 @@ model WatchlistEntry {
   id          String   @id @default(cuid())
   userId      String   @map("user_id")
   movieId     Int      @map("movie_id")
+  /// Derived: always legacyStatus(inQueue, seen, notForMe). Kept so recommendation
+  /// code and a rollback keep working. Write only through lib/entryState.ts.
   status      WatchStatus  @default(WANT_TO_WATCH)
+  inQueue     Boolean      @default(false) @map("in_queue")
+  seen        Boolean      @default(false)
+  notForMe    Boolean      @default(false) @map("not_for_me")
   addedAt     DateTime @default(now()) @map("added_at")
   watchedAt   DateTime? @map("watched_at")
   platform    String?
@@ -130,7 +136,12 @@ model TVWatchlistEntry {
   id              String        @id @default(cuid())
   userId          String        @map("user_id")
   tvShowId        Int           @map("tv_show_id")
+  /// Derived, as on WatchlistEntry (WATCHING when `watching`). Write only through lib/entryState.ts.
   status          TVWatchStatus @default(WANT_TO_WATCH)
+  inQueue         Boolean       @default(false) @map("in_queue")
+  seen            Boolean       @default(false)
+  notForMe        Boolean       @default(false) @map("not_for_me")
+  watching        Boolean       @default(false)
   rating          Int?
   review          String?       @db.Text
   platform        String?
@@ -152,6 +163,20 @@ enum TVWatchStatus {
   WATCHING
   WATCHED
   NOT_INTERESTED
+}
+
+/// A title the person said they haven't seen on the Rate page, so it isn't shown
+/// again. Read only by the Rate page; never by recommendations.
+model RateSkip {
+  userId    String    @map("user_id")
+  mediaType MediaKind @map("media_type")
+  tmdbId    Int       @map("tmdb_id")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, mediaType, tmdbId])
+  @@map("rate_skips")
 }
 
 enum MediaKind {
