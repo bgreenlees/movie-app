@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, Heart, Plus, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { useEntryActions } from "@/components/detail/useEntryActions";
+import { RATING_OPTIONS } from "@/components/ui/ratingOptions";
 import { nextRating, normalizeRating, type CardEntry, type RateKind } from "@/lib/detailRating";
 
 // The strip attached under every poster (docs/design/237-poster-actions/spec.md §5, direction c):
@@ -12,12 +13,6 @@ import { nextRating, normalizeRating, type CardEntry, type RateKind } from "@/li
 
 const CELL =
   "flex items-center justify-center transition-[color,transform] duration-150 active:[&>svg]:scale-[0.88] motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-[3px] focus-visible:outline-focus";
-
-export const RATING_OPTIONS = [
-  { value: 1, label: "Didn't like", Icon: ThumbsDown, on: "text-text" },
-  { value: 2, label: "Like", Icon: ThumbsUp, on: "text-like" },
-  { value: 3, label: "Love", Icon: Heart, on: "text-love" },
-] as const;
 
 export interface PosterStripProps {
   title: string;

@@ -6,8 +6,8 @@ export const heroButtonBase =
 export const heroPrimaryColors = "bg-accent text-white hover:bg-accent-hover";
 export const heroSecondaryColors = "border border-border bg-surface-2 text-text hover:bg-surface";
 
-/** The one primary action: "+ Queue". */
+/** Solid purple: "✓ On watchlist" and "Sign in to add". */
 export const heroPrimaryButton = `${heroButtonBase} px-5 ${heroPrimaryColors}`;
 
-/** Secondary actions (Trailer, Share) and the "✓ Queued" state. */
+/** Secondary actions (Trailer, Share) and "+ Watchlist". */
 export const heroSecondaryButton = `${heroButtonBase} px-[18px] ${heroSecondaryColors}`;

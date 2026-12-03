@@ -645,9 +645,9 @@ export default function TVShowDetailModal({
                                 <div
                                   className="absolute top-1 right-1 px-1.5 py-0.5 rounded text-white text-[10px] font-semibold leading-none"
                                   style={{ backgroundColor: "var(--accent)" }}
-                                  title="In your queue"
+                                  title="On your watchlist"
                                 >
-                                  ✓ Queued
+                                  ✓ Watchlist
                                 </div>
                               )}
                             </div>

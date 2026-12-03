@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { heroPrimaryButton } from "@/components/detail/buttonStyles";
-import { PlusIcon } from "@/components/detail/icons";
+import { Plus } from "lucide-react";
 import DetailEntryActions from "@/components/detail/DetailEntryActions";
 
 interface TVWatchlistActionProps {
@@ -11,7 +11,7 @@ interface TVWatchlistActionProps {
   isLoggedIn: boolean;
 }
 
-/** The TV detail page's "+ Queue" toggle and thumbs, or "Sign in to add" when signed out. */
+/** The TV detail page's rating and "+ Watchlist" toggle, or "Sign in to add" when signed out. */
 export default function TVWatchlistAction({ tvShowId, tvShowName, isLoggedIn }: TVWatchlistActionProps) {
   if (!isLoggedIn) {
     return (
@@ -19,7 +19,7 @@ export default function TVWatchlistAction({ tvShowId, tvShowName, isLoggedIn }: 
         href={`/login?callbackUrl=${encodeURIComponent(`/tv/${tvShowId}`)}`}
         className={heroPrimaryButton}
       >
-        <PlusIcon />
+        <Plus size={18} strokeWidth={2.5} aria-hidden="true" />
         Sign in to add
       </Link>
     );
