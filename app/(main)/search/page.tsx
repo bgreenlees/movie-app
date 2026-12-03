@@ -1,5 +1,7 @@
 "use client";
 
+import { Search } from "lucide-react";
+
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -9,7 +11,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import TrailerModal from "@/components/movies/TrailerModal";
 import OnboardingModal from "@/components/movies/OnboardingModal";
-import { isOnList, seasonMeta, yearMeta, type SeasonBanner as TVSeasonBanner } from "@/lib/posterCard";
+import { posterEntry, seasonMeta, yearMeta, type SeasonBanner as TVSeasonBanner } from "@/lib/posterCard";
 import ResultFilters, { type CoStar } from "@/components/ui/ResultFilters";
 import { applyResultFilters, genresInResults, intersectIds, type SortOption } from "@/lib/resultFilters";
 import type { TMDBMovie, TMDBTVShow } from "@/lib/tmdb";
@@ -36,6 +38,9 @@ interface WatchlistEntry {
   watchType?: string | null;
   rating?: number | null;
   review?: string | null;
+  inQueue?: boolean;
+  seen?: boolean;
+  notForMe?: boolean;
 }
 
 interface TVEntry {
@@ -47,6 +52,10 @@ interface TVEntry {
   review?: string | null;
   currentSeason?: number | null;
   currentEpisode?: number | null;
+  inQueue?: boolean;
+  seen?: boolean;
+  notForMe?: boolean;
+  watching?: boolean;
 }
 
 async function loadWatchlistEntries(): Promise<Record<number, WatchlistEntry> | null> {
@@ -62,7 +71,7 @@ async function loadWatchlistEntries(): Promise<Record<number, WatchlistEntry> | 
       ]);
       const entries: Record<number, WatchlistEntry> = {};
       [...(wantData.entries || []), ...(watchedData.entries || []), ...(notData.entries || [])].forEach((e: WatchlistEntry) => {
-        entries[e.movieId] = { id: e.id, movieId: e.movieId, status: e.status, platform: e.platform, watchType: e.watchType, rating: e.rating, review: e.review };
+        entries[e.movieId] = { id: e.id, movieId: e.movieId, status: e.status, platform: e.platform, watchType: e.watchType, rating: e.rating, review: e.review, inQueue: e.inQueue, seen: e.seen, notForMe: e.notForMe };
       });
       return entries;
     }
@@ -77,7 +86,7 @@ async function loadTVEntries(): Promise<Record<number, TVEntry> | null> {
       const data = await res.json();
       const entries: Record<number, TVEntry> = {};
       (data.entries || []).forEach((e: TVEntry) => {
-        entries[e.tvShowId] = { id: e.id, tvShowId: e.tvShowId, status: e.status, platform: e.platform, rating: e.rating, review: e.review, currentSeason: e.currentSeason, currentEpisode: e.currentEpisode };
+        entries[e.tvShowId] = { id: e.id, tvShowId: e.tvShowId, status: e.status, platform: e.platform, rating: e.rating, review: e.review, currentSeason: e.currentSeason, currentEpisode: e.currentEpisode, inQueue: e.inQueue, seen: e.seen, notForMe: e.notForMe, watching: e.watching };
       });
       return entries;
     }
@@ -115,6 +124,9 @@ function DiscoverPageInner() {
   const [tvShows, setTVShows] = useState<TMDBTVShow[]>([]);
   const [tvPersonalized, setTVPersonalized] = useState(false);
   const [tvEntries, setTVEntries] = useState<Record<number, TVEntry>>({});
+  // Whether my lists have loaded: the strip under each poster waits for them (spec §5 States).
+  const [moviesLoaded, setMoviesLoaded] = useState(false);
+  const [tvLoaded, setTVLoaded] = useState(false);
   const [seasonBanners, setSeasonBanners] = useState<Record<number, TVSeasonBanner>>({});
 
   const [isLoading, setIsLoading] = useState(false);
@@ -143,21 +155,33 @@ function DiscoverPageInner() {
   // set state in a promise callback (with a cancellation flag) rather than synchronously.
   const fetchWatchlist = useCallback(async () => {
     const entries = await loadWatchlistEntries();
-    if (entries) setWatchlistEntries(entries);
+    if (entries) {
+      setWatchlistEntries(entries);
+      setMoviesLoaded(true);
+    }
   }, []);
 
   const fetchTVEntries = useCallback(async () => {
     const entries = await loadTVEntries();
-    if (entries) setTVEntries(entries);
+    if (entries) {
+      setTVEntries(entries);
+      setTVLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     loadWatchlistEntries().then((entries) => {
-      if (!cancelled && entries) setWatchlistEntries(entries);
+      if (!cancelled && entries) {
+        setWatchlistEntries(entries);
+        setMoviesLoaded(true);
+      }
     });
     loadTVEntries().then((entries) => {
-      if (!cancelled && entries) setTVEntries(entries);
+      if (!cancelled && entries) {
+        setTVEntries(entries);
+        setTVLoaded(true);
+      }
     });
     return () => {
       cancelled = true;
@@ -600,7 +624,7 @@ function DiscoverPageInner() {
             posterPath={movie.poster_path}
             overview={movie.overview}
             meta={yearMeta(movie.release_date, "movie")}
-            onList={isOnList(existingEntry?.status)}
+            entry={posterEntry("movie", existingEntry, moviesLoaded)}
             onChange={fetchWatchlist}
             onTrailer={() => setTrailerMovie({ id: movie.id, title: movie.title, mediaType: "movie" })}
           />
@@ -623,7 +647,7 @@ function DiscoverPageInner() {
             posterPath={show.poster_path}
             overview={show.overview}
             meta={banner ? seasonMeta(banner) : yearMeta(show.first_air_date, "tv")}
-            onList={isOnList(existingEntry?.status)}
+            entry={posterEntry("tv", existingEntry, tvLoaded)}
             onChange={fetchTVEntries}
             onTrailer={() => setTrailerMovie({ id: show.id, title: show.name, mediaType: "tv" })}
           />
@@ -882,7 +906,7 @@ function DiscoverPageInner() {
 
       {!isLoading && isEmpty && (exhausted || !showLoadMoreFooter) && (
         <EmptyState
-          icon="🔎"
+          icon={<Search size={28} strokeWidth={1.75} aria-hidden="true" />}
           title={
             isPersonMode
               ? `No ${mediaType === "tv" ? "TV credits" : "movie credits"} for ${personData?.name || personNameParam}`

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { primaryActionClass } from "./StatusPage";
 
 interface EmptyStateProps {
-  /** Decorative glyph/emoji or an SVG; hidden from screen readers. */
+  /** A flat icon (Lucide, ~28px); drawn in the muted text colour and hidden from screen readers. */
   icon: ReactNode;
   title: string;
   body?: string;
@@ -15,7 +15,7 @@ interface EmptyStateProps {
 export default function EmptyState({ icon, title, body, action }: EmptyStateProps) {
   return (
     <div className="mx-auto flex max-w-sm flex-col items-center gap-3 rounded-card border border-dashed border-border px-6 py-12 text-center">
-      <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 text-2xl">
+      <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-2 text-2xl text-muted">
         {icon}
       </span>
       <h2 className="text-h2 text-text">{title}</h2>

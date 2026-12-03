@@ -15,6 +15,7 @@ import {
 } from "@/lib/pairPicks";
 import PairCard, { type PairCardTitle } from "./PairCard";
 import Skeleton from "@/components/ui/Skeleton";
+import type { CardEntry } from "@/lib/detailRating";
 import ErrorState from "@/components/ui/ErrorState";
 import { POSTER_GRID } from "@/components/ui/PosterCard";
 
@@ -71,7 +72,7 @@ export default function TonightForYouBoth({
   onMeta,
   onPartnerName,
   onNotFound,
-  hasEntry,
+  entryFor,
   hidden,
   onChange,
   onTrailer,
@@ -96,7 +97,7 @@ export default function TonightForYouBoth({
   /** Called when the picks route says the partner isn't a connection (404) */
   onNotFound?: () => void;
   /** Whether a title is already on one of my lists (Add vs Update) */
-  hasEntry: (t: { id: number; mediaType: "movie" | "tv" }) => boolean;
+  entryFor: (t: { id: number; mediaType: "movie" | "tv" }) => CardEntry | null | undefined;
   /** Keys (`movie-1`) I've since marked watched, watching or not interested: hidden and never redrawn */
   hidden: ReadonlySet<string>;
   /** Called after a poster card saves a change to my lists. */
@@ -304,7 +305,7 @@ export default function TonightForYouBoth({
                     <PairCard
                       item={item}
                       caption={p.reason}
-                      hasEntry={p.onMyList || hasEntry(p)}
+                      entry={entryFor(p)}
                       onChange={onChange}
                       onTrailer={() => onTrailer(item)}
                     />

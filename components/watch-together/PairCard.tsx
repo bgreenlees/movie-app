@@ -2,6 +2,7 @@
 
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
 import { yearMeta } from "@/lib/posterCard";
+import type { CardEntry } from "@/lib/detailRating";
 
 export interface PairCardTitle {
   id: number;
@@ -19,15 +20,15 @@ export interface PairCardTitle {
 export default function PairCard({
   item,
   caption,
-  hasEntry,
+  entry,
   onChange,
   onTrailer,
 }: {
   item: PairCardTitle;
   /** One "why" line, e.g. "On both your lists" */
   caption?: string;
-  /** Already on one of my lists: the action shows ✓ */
-  hasEntry: boolean;
+  /** My row for this title (null: not listed; undefined: my lists are still loading). */
+  entry: CardEntry | null | undefined;
   /** Called after the poster card saves a change to my lists. */
   onChange: () => void;
   onTrailer: () => void;
@@ -40,7 +41,7 @@ export default function PairCard({
       posterPath={item.posterPath}
       overview={item.overview}
       meta={yearMeta(item.date, item.mediaType)}
-      onList={hasEntry}
+      entry={entry}
       onChange={onChange}
       onTrailer={onTrailer}
     >

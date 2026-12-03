@@ -17,10 +17,12 @@ export function ratingLabel(rating: number | null | undefined): string | null {
   return rating === 3 ? "Love" : rating === 2 ? "Like" : rating === 1 ? "Didn't like" : null;
 }
 
-/** Top-left chip on the Queue tab: "Rewatch ♥" for a queued title you've rated; otherwise none. */
+/**
+ * Top-left chip on the Watchlist tab: "Rewatch" for a title on your watchlist you've rated;
+ * otherwise none. PosterCard draws the rating's icon after it (pass the rating as `chipRating`).
+ */
 export function rewatchChip(rating: number | null | undefined): string | null {
-  const icon = ratingIcon(rating);
-  return icon ? `Rewatch ${icon}` : null;
+  return ratingIcon(rating) ? "Rewatch" : null;
 }
 
 function group(rating: number | null | undefined): Exclude<RatedFilter, "all"> {
@@ -48,14 +50,19 @@ export interface RatedPill {
   count: number;
 }
 
+/** The 1–3 rating a filter pill stands for (RatedTab draws its icon), or null. */
+export function filterRating(filter: RatedFilter): number | null {
+  return filter === "love" ? 3 : filter === "like" ? 2 : filter === "dislike" ? 1 : null;
+}
+
 /** Filter pills with counts. A pill with no titles is dropped, except "All". */
 export function ratedPills<T extends RatedItem>(entries: T[]): RatedPill[] {
   const g = groupRated(entries);
   const pills: RatedPill[] = [
     { filter: "all", label: "All", count: entries.length },
-    { filter: "love", label: "♥ Loved", count: g.love.length },
-    { filter: "like", label: "👍 Liked", count: g.like.length },
-    { filter: "dislike", label: "👎 Didn't like", count: g.dislike.length },
+    { filter: "love", label: "Loved", count: g.love.length },
+    { filter: "like", label: "Liked", count: g.like.length },
+    { filter: "dislike", label: "Didn't like", count: g.dislike.length },
     { filter: "unrated", label: "Not rated", count: g.unrated.length },
   ];
   return pills.filter((p) => p.filter === "all" || p.count > 0);

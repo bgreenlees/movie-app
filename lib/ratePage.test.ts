@@ -22,12 +22,12 @@ describe("metaLine", () => {
 
 describe("marks", () => {
   const marks = {
-    ...marksFrom("movie", [{ movieId: 5, status: "WATCHED", rating: 2 }]),
-    ...marksFrom("tv", [{ tvShowId: 5, status: "WANT_TO_WATCH" }]),
+    ...marksFrom("movie", [{ id: "m5", movieId: 5, status: "WATCHED", rating: 2 }]),
+    ...marksFrom("tv", [{ id: "t5", tvShowId: 5, status: "WANT_TO_WATCH" }]),
   };
   it("keeps a movie and a TV show with the same id apart", () => {
-    expect(marks[markKey("movie", 5)]).toEqual({ status: "WATCHED", rating: 2 });
-    expect(marks[markKey("tv", 5)]).toEqual({ status: "WANT_TO_WATCH", rating: null });
+    expect(marks[markKey("movie", 5)]).toMatchObject({ id: "m5", rating: 2, seen: true, inQueue: false });
+    expect(marks[markKey("tv", 5)]).toMatchObject({ id: "t5", rating: null, inQueue: true });
   });
   it("counts only rated titles on screen", () => {
     expect(ratedOnScreen([base, show], marks)).toBe(1);

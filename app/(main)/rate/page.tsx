@@ -1,14 +1,16 @@
 "use client";
 
+import { Check } from "lucide-react";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
-import { isOnList } from "@/lib/posterCard";
+import TrailerModal from "@/components/movies/TrailerModal";
 import { RATINGS_TARGET } from "@/lib/pairPicks";
-import { counterText, markKey, marksFrom, metaLine, ratedOnScreen, type Mark } from "@/lib/ratePage";
+import { counterText, markKey, marksFrom, metaLine, ratedOnScreen, withMark, type Mark } from "@/lib/ratePage";
 import type { RateItem } from "@/lib/rateQueue";
 
 type Phase = "loading" | "ready" | "error";
@@ -19,8 +21,11 @@ async function loadMarks(): Promise<Record<string, Mark> | null> {
     const urls = [
       ["movie", "/api/watchlist?list=queue"],
       ["movie", "/api/watchlist?list=rated"],
+      // "Not for me" too, so a hidden title isn't treated as unlisted (its strip would add a second row).
+      ["movie", "/api/watchlist?list=notForMe"],
       ["tv", "/api/tv/watchlist?list=queue"],
       ["tv", "/api/tv/watchlist?list=rated"],
+      ["tv", "/api/tv/watchlist?list=notForMe"],
     ] as const;
     const res = await Promise.all(urls.map(([, url]) => fetch(url)));
     if (res.some((r) => !r.ok)) return null;
@@ -35,6 +40,8 @@ export default function RatePage() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [items, setItems] = useState<RateItem[]>([]);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
+  const [marksLoaded, setMarksLoaded] = useState(false);
+  const [trailer, setTrailer] = useState<{ id: number; title: string; mediaType: RateItem["mediaType"] } | null>(null);
   const [exhausted, setExhausted] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -45,7 +52,10 @@ export default function RatePage() {
 
   const refreshMarks = useCallback(async () => {
     const next = await loadMarks();
-    if (next) setMarks(next);
+    if (next) {
+      setMarks(next);
+      setMarksLoaded(true);
+    }
   }, []);
 
   const loadMore = useCallback(async (first = false) => {
@@ -85,7 +95,10 @@ export default function RatePage() {
   useEffect(() => {
     void loadMore(true);
     void loadMarks().then((next) => {
-      if (next) setMarks(next);
+      if (next) {
+        setMarks(next);
+        setMarksLoaded(true);
+      }
     });
   }, [loadMore]);
 
@@ -132,7 +145,7 @@ export default function RatePage() {
 
       {phase === "ready" && items.length === 0 && (
         <EmptyState
-          icon="✓"
+          icon={<Check size={28} strokeWidth={1.75} aria-hidden="true" />}
           title="You've rated everything we can think of"
           body="Check back later. New titles show up as you watch more."
           action={{ label: "See your picks", href: "/what-to-watch" }}
@@ -153,9 +166,11 @@ export default function RatePage() {
                   posterPath={item.posterPath}
                   overview={item.overview}
                   meta={metaLine(item)}
-                  rating={mark?.rating}
-                  onList={isOnList(mark?.status)}
+                  entry={marksLoaded ? (mark ?? null) : undefined}
+                  // A grid tap updates the counter at once; the title stays in place (spec §5).
+                  onSaved={(saved) => setMarks((m) => withMark(m, markKey(item.mediaType, item.id), saved))}
                   onChange={refreshMarks}
+                  onTrailer={() => setTrailer({ id: item.id, title: item.title, mediaType: item.mediaType })}
                 />
               );
             })}
@@ -179,6 +194,12 @@ export default function RatePage() {
           </div>
         </>
       )}
+      <TrailerModal
+        movieId={trailer?.id ?? null}
+        movieTitle={trailer?.title ?? ""}
+        mediaType={trailer?.mediaType}
+        onClose={() => setTrailer(null)}
+      />
     </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { Dices } from "lucide-react";
+
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -10,7 +12,7 @@ import toast from "react-hot-toast";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
 import TrailerModal from "@/components/movies/TrailerModal";
 import MoodControls, { MediaControl } from "@/components/mood/MoodControls";
-import { isOnList, yearMeta } from "@/lib/posterCard";
+import { posterEntry, yearMeta } from "@/lib/posterCard";
 import { DecideEntry } from "@/components/decide/DecideEntry";
 import TonightForYouBoth, { type TonightMeta } from "@/components/watch-together/TonightForYouBoth";
 import WatchWithPicker from "@/components/watch-together/WatchWithPicker";
@@ -127,15 +129,22 @@ function WhatToWatch() {
   const [tonightMeta, setTonightMeta] = useState<TonightMeta>({ canShuffle: false, bothHaveServices: false });
   // My list entries, for Add vs Update on pair picks
   const [myEntries, setMyEntries] = useState<Record<string, MyEntry>>({});
+  const [myEntriesLoaded, setMyEntriesLoaded] = useState(false);
   const loadEntries = useCallback(async () => {
     const e = await loadMyEntries();
-    if (e) setMyEntries(e);
+    if (e) {
+      setMyEntries(e);
+      setMyEntriesLoaded(true);
+    }
   }, []);
   useEffect(() => {
     if (!pair) return;
     let cancelled = false;
     loadMyEntries().then((e) => {
-      if (!cancelled && e) setMyEntries(e);
+      if (!cancelled && e) {
+        setMyEntries(e);
+        setMyEntriesLoaded(true);
+      }
     });
     return () => {
       cancelled = true;
@@ -251,6 +260,12 @@ function WhatToWatch() {
   const watchlistEntry = (p: { id: number; mediaType: "movie" | "tv" }) =>
     pair ? myEntries[candidateKey(p)] : data?.watchlist[candidateKey(p)];
 
+  // The strip under each poster: my row, or undefined while my lists are still loading.
+  // Solo mode only sees WANT_TO_WATCH rows (mood-picks sends just those; seen and hidden titles
+  // are excluded from the picks), so a listed pick always shows as on the watchlist (with its rating, if it has one).
+  const entryFor = (p: { id: number; mediaType: "movie" | "tv" }) =>
+    posterEntry(p.mediaType, watchlistEntry(p), pair ? myEntriesLoaded : !!data);
+
   const friendName = friend?.name ?? null;
 
   return (
@@ -332,7 +347,7 @@ function WhatToWatch() {
           onMeta={setTonightMeta}
           // The connection is gone (404): back to "Just me", no message
           onNotFound={() => setWith(null)}
-          hasEntry={(t) => !!watchlistEntry(t)}
+          entryFor={entryFor}
           hidden={hidden}
           onChange={refreshEntries}
           onTrailer={(t) => setTrailer({ id: t.id, title: t.title, mediaType: t.mediaType })}
@@ -342,7 +357,7 @@ function WhatToWatch() {
           partnerId={friend.id}
           partnerName={friend.name}
           media={selection.media}
-          hasEntry={(t) => !!myEntries[candidateKey(t)]}
+          entryFor={(t) => posterEntry(t.mediaType, myEntries[candidateKey(t)], myEntriesLoaded)}
           onChange={refreshEntries}
           onTrailer={(t) => setTrailer({ id: t.id, title: t.title, mediaType: t.mediaType })}
         />
@@ -353,7 +368,7 @@ function WhatToWatch() {
         <Skeleton count={pickCount} label="Loading suggestions" />
       ) : picks.length === 0 && !isLoading ? (
         <EmptyState
-          icon="🎲"
+          icon={<Dices size={28} strokeWidth={1.75} aria-hidden="true" />}
           title="Nothing matches all of those"
           body="Try turning a mood off to widen the search."
         />
@@ -374,7 +389,7 @@ function WhatToWatch() {
                 posterPath={p.posterPath}
                 overview={p.overview}
                 meta={yearMeta(p.date, p.mediaType)}
-                onList={p.onWatchlist || isOnList(watchlistEntry(p)?.status)}
+                entry={entryFor(p)}
                 onChange={refreshEntries}
                 onTrailer={() => setTrailer({ ...selected, mediaType: p.mediaType })}
               />

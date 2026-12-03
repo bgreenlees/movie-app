@@ -1,7 +1,19 @@
 // Pure helpers for PosterCard's caption (meta line, status chip, TV progress).
 // Kept out of the component so they can be unit-tested without React.
 
+import { toCardEntry, type CardEntry } from "./detailRating";
+
 export type MediaType = "movie" | "tv";
+
+/**
+ * The `entry` a PosterCard strip needs from a page's own list row: undefined while my lists are
+ * still loading (the strip waits, so a tap can't save early), null when the title isn't listed.
+ * Rows need at least `id` and `status`; the rate/watchlist flags are derived when missing.
+ */
+export function posterEntry(kind: MediaType, row: unknown, loaded: boolean): CardEntry | null | undefined {
+  if (!loaded) return undefined;
+  return toCardEntry(kind, row);
+}
 
 /** "2024 · Movie" / "2025 · TV"; just the type when there's no usable date. */
 export function yearMeta(date: string | null | undefined, mediaType: MediaType): string {

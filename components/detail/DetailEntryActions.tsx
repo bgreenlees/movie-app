@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import DetailRating from "@/components/detail/DetailRating";
-import QueueButton from "@/components/detail/QueueButton";
+import WatchlistButton from "@/components/detail/WatchlistButton";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useEntryActions } from "@/components/detail/useEntryActions";
 import { loadMyEntry } from "@/lib/myEntries";
@@ -15,7 +15,8 @@ interface DetailEntryActionsProps {
 }
 
 /**
- * The detail page's "+ Queue" toggle and thumbs (docs/design/218-rate-or-queue/spec.md §4).
+ * The detail page's rating and "+ Watchlist" toggle, in the same order as the card and the poster
+ * strip: rate, then Watchlist (then Trailer and Share, from the page). #237 spec §5.
  * Waits for my row before showing them, so a tap can't add a title that's already on a list.
  */
 export default function DetailEntryActions({ kind, titleId, title }: DetailEntryActionsProps) {
@@ -52,8 +53,8 @@ export default function DetailEntryActions({ kind, titleId, title }: DetailEntry
     return (
       <>
         <span className="sr-only" role="status">Loading your lists…</span>
-        <SkeletonBlock className="h-11 w-[116px]" />
         <SkeletonBlock className="h-12 w-[150px]" />
+        <SkeletonBlock className="h-11 w-[150px]" />
       </>
     );
   }
@@ -64,8 +65,8 @@ function Loaded({ kind, titleId, title, initial }: DetailEntryActionsProps & { i
   const { entry, rate, setQueue } = useEntryActions({ kind, titleId, initial });
   return (
     <>
-      <QueueButton title={title} inQueue={!!entry?.inQueue} onToggle={() => setQueue(!entry?.inQueue)} />
       <DetailRating title={title} rating={entry?.rating} onRate={rate} />
+      <WatchlistButton title={title} inQueue={!!entry?.inQueue} onToggle={() => setQueue(!entry?.inQueue)} />
     </>
   );
 }
