@@ -225,8 +225,8 @@ export default function TonightForYouBoth({
         {myNudge && (
           <Notice>
             You&apos;ve rated {myNudge.count} of {myNudge.target} — rate a few more so picks fit you both.{" "}
-            <Link href="/watched" className="underline" style={{ color: "var(--accent)" }}>
-              Go to My Movies
+            <Link href="/rate" className="underline" style={{ color: "var(--accent)" }}>
+              Rate a few titles
             </Link>
           </Notice>
         )}
