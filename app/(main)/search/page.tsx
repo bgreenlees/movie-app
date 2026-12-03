@@ -52,9 +52,9 @@ interface TVEntry {
 async function loadWatchlistEntries(): Promise<Record<number, WatchlistEntry> | null> {
   try {
     const [wantRes, watchedRes, notRes] = await Promise.all([
-      fetch("/api/watchlist?status=WANT_TO_WATCH"),
-      fetch("/api/watchlist?status=WATCHED"),
-      fetch("/api/watchlist?status=NOT_INTERESTED"),
+      fetch("/api/watchlist?list=queue"),
+      fetch("/api/watchlist?list=rated"),
+      fetch("/api/watchlist?list=notForMe"),
     ]);
     if (wantRes.ok && watchedRes.ok && notRes.ok) {
       const [wantData, watchedData, notData] = await Promise.all([

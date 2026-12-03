@@ -146,7 +146,7 @@ function WhatToWatch() {
     () =>
       new Set(
         Object.entries(myEntries)
-          .filter(([, e]) => e.status !== "WANT_TO_WATCH" && e.status !== "WATCHING")
+          .filter(([, e]) => !e.inQueue)
           .map(([k]) => k)
       ),
     [myEntries]
