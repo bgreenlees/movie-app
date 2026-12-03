@@ -12,12 +12,12 @@ import {
 } from "@/lib/validation";
 import {
   STALE_WRITE_ATTEMPTS,
-  applyLegacyChange,
   entryState,
   isStaleWrite,
   tvWriteData,
   unchangedSince,
 } from "@/lib/entryState";
+import { hasFlags, parseFlags, resolveChange, withFlags } from "@/lib/listRequest";
 
 export async function PATCH(
   req: NextRequest,
@@ -41,9 +41,13 @@ export async function PATCH(
     const review = b.review === undefined ? undefined : parseReview(b.review);
     const currentSeason = b.currentSeason === undefined ? undefined : parseProgress(b.currentSeason, "currentSeason");
     const currentEpisode = b.currentEpisode === undefined ? undefined : parseProgress(b.currentEpisode, "currentEpisode");
-    for (const r of [status, platform, rating, review, currentSeason, currentEpisode]) {
+    const flags = parseFlags("tv", b);
+    for (const r of [status, platform, rating, review, currentSeason, currentEpisode, flags]) {
       if (r && !r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
     }
+
+    const flagInput = flags.ok ? flags.value : {};
+    const useFlags = hasFlags(flagInput);
 
     // Read, compute the new state, then write only if the row is still as read (otherwise
     // re-read and retry): `status` is derived from the flags, so a stale read must not win.
@@ -53,17 +57,26 @@ export async function PATCH(
         return NextResponse.json({ error: "Not found" }, { status: 404 });
       }
 
-      // Status and rating go through lib/entryState.ts so the flags and `status` stay in step.
-      // The stored status and rating come out exactly as before the flags existed.
-      const stateChange = status?.ok || rating?.ok;
-      const stateData = stateChange
-        ? tvWriteData(
-            applyLegacyChange("tv", entryState("tv", existing), existing.status, {
-              ...(status?.ok && { status: status.value }),
-              ...(rating?.ok && { rating: rating.value }),
-            })
-          )
-        : {};
+      // Status, rating and flags go through lib/entryState.ts so the flags and `status` stay in
+      // step. Old clients (status / rating only) get the results they always got.
+      const stateChange = status?.ok || rating?.ok || useFlags;
+      const next = stateChange
+        ? resolveChange("tv", entryState("tv", existing), existing.status, {
+            ...(status?.ok && { status: status.value }),
+            ...(rating?.ok && { rating: rating.value }),
+            flags: flagInput,
+          })
+        : null;
+
+      // Nothing left on the row (e.g. taken off the queue before it was seen): remove it.
+      if (next === "delete") {
+        const { count } = await prisma.tVWatchlistEntry.deleteMany({
+          where: { id, userId, ...unchangedSince("tv", existing) },
+        });
+        if (count === 0) continue;
+        return NextResponse.json({ deleted: true });
+      }
+      const stateData = next ? tvWriteData(next) : {};
 
       try {
         const entry = await prisma.tVWatchlistEntry.update({
@@ -77,7 +90,7 @@ export async function PATCH(
           },
           include: { tvShow: true },
         });
-        return NextResponse.json({ entry });
+        return NextResponse.json({ entry: withFlags("tv", entry) });
       } catch (error) {
         if (stateChange && isStaleWrite(error)) continue;
         throw error;

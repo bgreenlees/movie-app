@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   auth: vi.fn(),
-  prisma: { tVWatchlistEntry: { findUnique: vi.fn(), update: vi.fn() } },
+  prisma: { tVWatchlistEntry: { findUnique: vi.fn(), update: vi.fn(), deleteMany: vi.fn() } },
 }));
 vi.mock("@/lib/auth", () => ({ auth: m.auth }));
 vi.mock("@/lib/db", () => ({ prisma: m.prisma }));
 vi.mock("@/lib/validation", () => import("../../../../../lib/validation"));
 vi.mock("@/lib/entryState", () => import("../../../../../lib/entryState"));
+vi.mock("@/lib/listRequest", () => import("../../../../../lib/listRequest"));
 
 import { PATCH } from "./route";
 
@@ -81,5 +82,35 @@ describe("PATCH /api/tv/watchlist/[id] validation", () => {
     expect(m.prisma.tVWatchlistEntry.update.mock.calls[0][0].where).toEqual({
       id: "t1", userId: "u1", status: "WATCHING", rating: null, inQueue: true, seen: false, notForMe: false, watching: true,
     });
+  });
+});
+
+describe("PATCH /api/tv/watchlist/[id] new fields", () => {
+  it("rates a show you're watching and keeps it in progress", async () => {
+    await patch({ rating: 2 });
+    expect(m.prisma.tVWatchlistEntry.update.mock.calls[0][0].data).toMatchObject({ status: "WATCHING", rating: 2, watching: true, inQueue: true, seen: true });
+  });
+
+  it("watching: false with the queue kept goes back to want to watch", async () => {
+    await patch({ watching: false });
+    expect(m.prisma.tVWatchlistEntry.update.mock.calls[0][0].data).toMatchObject({ status: "WANT_TO_WATCH", watching: false, inQueue: true });
+  });
+
+  it("taking an unseen show off the queue deletes it", async () => {
+    m.prisma.tVWatchlistEntry.deleteMany.mockResolvedValue({ count: 1 });
+    const res = await patch({ inQueue: false });
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(m.prisma.tVWatchlistEntry.deleteMany.mock.calls[0][0].where).toMatchObject({ id: "t1", userId: "u1", watching: true });
+    expect(m.prisma.tVWatchlistEntry.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-boolean flags and rating 5", async () => {
+    for (const body of [{ watching: "yes" }, { inQueue: 0 }, { rating: 5 }]) expect((await patch(body)).status).toBe(400);
+  });
+
+  it("another user's row is a 404 for the new fields too", async () => {
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue(row({ userId: "other" }));
+    expect((await patch({ inQueue: false })).status).toBe(404);
+    expect(m.prisma.tVWatchlistEntry.deleteMany).not.toHaveBeenCalled();
   });
 });

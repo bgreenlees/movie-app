@@ -12,12 +12,12 @@ import {
 } from "@/lib/validation";
 import {
   STALE_WRITE_ATTEMPTS,
-  applyLegacyChange,
   entryState,
   isStaleWrite,
   movieWriteData,
   unchangedSince,
 } from "@/lib/entryState";
+import { hasFlags, parseFlags, resolveChange, withFlags } from "@/lib/listRequest";
 
 export async function PATCH(
   req: NextRequest,
@@ -43,9 +43,13 @@ export async function PATCH(
     const watchType = b.watchType === undefined ? undefined : parseWatchType(b.watchType);
     const rating = b.rating === undefined ? undefined : parseRating(b.rating);
     const review = b.review === undefined ? undefined : parseReview(b.review);
-    for (const r of [status, platform, watchType, rating, review]) {
+    const flags = parseFlags("movie", b);
+    for (const r of [status, platform, watchType, rating, review, flags]) {
       if (r && !r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
     }
+
+    const flagInput = flags.ok ? flags.value : {};
+    const useFlags = hasFlags(flagInput);
 
     // Read, compute the new state, then write only if the row is still as read (otherwise
     // re-read and retry): `status` is derived from the flags, so a stale read must not win.
@@ -59,17 +63,36 @@ export async function PATCH(
         return NextResponse.json({ error: "Not found" }, { status: 404 });
       }
 
-      // Status and rating go through lib/entryState.ts so the flags and `status` stay in step.
-      // The stored status and rating come out exactly as before the flags existed.
-      const stateChange = status?.ok || rating?.ok;
-      const stateData = stateChange
-        ? movieWriteData(
-            applyLegacyChange("movie", entryState("movie", existingEntry), existingEntry.status, {
-              ...(status?.ok && { status: status.value }),
-              ...(rating?.ok && { rating: rating.value }),
-            })
-          )
-        : {};
+      // Status, rating and flags go through lib/entryState.ts so the flags and `status` stay in
+      // step. Old clients (status / rating only) get the results they always got.
+      const stateChange = status?.ok || rating?.ok || useFlags;
+      const current = entryState("movie", existingEntry);
+      const next = stateChange
+        ? resolveChange("movie", current, existingEntry.status, {
+            ...(status?.ok && { status: status.value }),
+            ...(rating?.ok && { rating: rating.value }),
+            flags: flagInput,
+          })
+        : null;
+
+      // Nothing left on the row (e.g. taken off the queue before it was seen): remove it.
+      if (next === "delete") {
+        const { count } = await prisma.watchlistEntry.deleteMany({
+          where: { id, userId, ...unchangedSince("movie", existingEntry) },
+        });
+        if (count === 0) continue;
+        return NextResponse.json({ deleted: true });
+      }
+      const stateData = next ? movieWriteData(next) : {};
+      // watchedAt follows `seen` (set when it turns true, cleared when it turns false). An explicit
+      // old-style `status` of WATCHED / WANT_TO_WATCH keeps its old rule.
+      const seenNow = next && !current.seen && next.seen ? new Date() : next && current.seen && !next.seen ? null : undefined;
+      const watchedAt =
+        status?.ok && !useFlags && status.value === "WATCHED"
+          ? new Date()
+          : status?.ok && !useFlags && status.value === "WANT_TO_WATCH"
+            ? null
+            : seenNow;
 
       try {
         const entry = await prisma.watchlistEntry.update({
@@ -80,8 +103,7 @@ export async function PATCH(
           },
           data: {
             ...stateData,
-            ...(status?.ok && status.value === "WATCHED" && { watchedAt: new Date() }),
-            ...(status?.ok && status.value === "WANT_TO_WATCH" && { watchedAt: null }),
+            ...(watchedAt !== undefined && { watchedAt }),
             ...(platform?.ok && { platform: platform.value }),
             ...(watchType?.ok && { watchType: watchType.value }),
             ...(review?.ok && { review: review.value }),
@@ -90,7 +112,7 @@ export async function PATCH(
             movie: true,
           },
         });
-        return NextResponse.json({ entry });
+        return NextResponse.json({ entry: withFlags("movie", entry) });
       } catch (error) {
         if (stateChange && isStaleWrite(error)) continue;
         throw error;
