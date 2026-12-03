@@ -7,6 +7,7 @@ import ErrorState from "@/components/ui/ErrorState";
 import Skeleton from "@/components/ui/Skeleton";
 import type { ShelfItem } from "@/lib/watchTogetherShelves";
 import type { MediaChoice } from "@/lib/moodPicker";
+import type { CardEntry } from "@/lib/detailRating";
 
 interface ShelvesData {
   friend: { id: string; name: string | null };
@@ -24,14 +25,14 @@ function Shelf({
   title,
   subtitle,
   items,
-  hasEntry,
+  entryFor,
   onChange,
   onTrailer,
 }: {
   title: string;
   subtitle: string;
   items: ShelfItem[];
-  hasEntry: (t: ShelfItem) => boolean;
+  entryFor: (t: ShelfItem) => CardEntry | null | undefined;
   onChange: () => void;
   onTrailer: (t: PairCardTitle) => void;
 }) {
@@ -48,7 +49,7 @@ function Shelf({
       <ul className={PAIR_GRID}>
         {items.map((item) => (
           <li key={keyOf(item)}>
-            <PairCard item={item} caption={ratingLabel(item.rating)} hasEntry={hasEntry(item)} onChange={onChange} onTrailer={() => onTrailer(item)} />
+            <PairCard item={item} caption={ratingLabel(item.rating)} entry={entryFor(item)} onChange={onChange} onTrailer={() => onTrailer(item)} />
           </li>
         ))}
       </ul>
@@ -67,14 +68,14 @@ export default function WatchTogetherShelves({
   partnerId,
   partnerName,
   media,
-  hasEntry,
+  entryFor,
   onChange,
   onTrailer,
 }: {
   partnerId: string;
   partnerName: string | null;
   media: MediaChoice;
-  hasEntry: (t: { id: number; mediaType: "movie" | "tv" }) => boolean;
+  entryFor: (t: { id: number; mediaType: "movie" | "tv" }) => CardEntry | null | undefined;
   onChange: () => void;
   onTrailer: (t: PairCardTitle) => void;
 }) {
@@ -133,7 +134,7 @@ export default function WatchTogetherShelves({
         title="Both Want to Watch"
         subtitle="Movies and shows on both your lists"
         items={both}
-        hasEntry={hasEntry}
+        entryFor={entryFor}
         onChange={onChange}
         onTrailer={onTrailer}
       />
@@ -141,7 +142,7 @@ export default function WatchTogetherShelves({
         title={`${name} Loved or Liked — Not on Your Lists`}
         subtitle={`Titles ${name} rated ♥ or 👍 that aren't on your lists yet, loves first`}
         items={theirs}
-        hasEntry={hasEntry}
+        entryFor={entryFor}
         onChange={onChange}
         onTrailer={onTrailer}
       />
@@ -149,7 +150,7 @@ export default function WatchTogetherShelves({
         title={`You Loved or Liked — Not on ${name}'s Lists`}
         subtitle={`Titles you rated ♥ or 👍 that aren't on ${name}'s lists yet, loves first`}
         items={mine}
-        hasEntry={hasEntry}
+        entryFor={entryFor}
         onChange={onChange}
         onTrailer={onTrailer}
       />

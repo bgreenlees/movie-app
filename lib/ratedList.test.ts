@@ -16,8 +16,8 @@ describe("ratingIcon / ratingLabel / rewatchChip", () => {
     expect(ratingLabel(undefined)).toBeNull();
   });
   it("rewatch chip only for a rated title", () => {
-    expect(rewatchChip(3)).toBe("Rewatch ♥");
-    expect(rewatchChip(1)).toBe("Rewatch 👎");
+    expect(rewatchChip(3)).toBe("Rewatch");
+    expect(rewatchChip(1)).toBe("Rewatch");
     expect(rewatchChip(null)).toBeNull();
   });
 });

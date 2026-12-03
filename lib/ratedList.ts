@@ -17,10 +17,12 @@ export function ratingLabel(rating: number | null | undefined): string | null {
   return rating === 3 ? "Love" : rating === 2 ? "Like" : rating === 1 ? "Didn't like" : null;
 }
 
-/** Top-left chip on the Queue tab: "Rewatch ♥" for a queued title you've rated; otherwise none. */
+/**
+ * Top-left chip on the Watchlist tab: "Rewatch" for a title on your watchlist you've rated;
+ * otherwise none. PosterCard draws the rating's icon after it (pass the rating as `chipRating`).
+ */
 export function rewatchChip(rating: number | null | undefined): string | null {
-  const icon = ratingIcon(rating);
-  return icon ? `Rewatch ${icon}` : null;
+  return ratingIcon(rating) ? "Rewatch" : null;
 }
 
 function group(rating: number | null | undefined): Exclude<RatedFilter, "all"> {

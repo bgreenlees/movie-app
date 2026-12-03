@@ -6,9 +6,8 @@ import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
-import { isOnList } from "@/lib/posterCard";
 import { RATINGS_TARGET } from "@/lib/pairPicks";
-import { counterText, markKey, marksFrom, metaLine, ratedOnScreen, type Mark } from "@/lib/ratePage";
+import { counterText, markKey, marksFrom, metaLine, ratedOnScreen, withMark, type Mark } from "@/lib/ratePage";
 import type { RateItem } from "@/lib/rateQueue";
 
 type Phase = "loading" | "ready" | "error";
@@ -35,6 +34,7 @@ export default function RatePage() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [items, setItems] = useState<RateItem[]>([]);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
+  const [marksLoaded, setMarksLoaded] = useState(false);
   const [exhausted, setExhausted] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -45,7 +45,10 @@ export default function RatePage() {
 
   const refreshMarks = useCallback(async () => {
     const next = await loadMarks();
-    if (next) setMarks(next);
+    if (next) {
+      setMarks(next);
+      setMarksLoaded(true);
+    }
   }, []);
 
   const loadMore = useCallback(async (first = false) => {
@@ -85,7 +88,10 @@ export default function RatePage() {
   useEffect(() => {
     void loadMore(true);
     void loadMarks().then((next) => {
-      if (next) setMarks(next);
+      if (next) {
+        setMarks(next);
+        setMarksLoaded(true);
+      }
     });
   }, [loadMore]);
 
@@ -153,8 +159,9 @@ export default function RatePage() {
                   posterPath={item.posterPath}
                   overview={item.overview}
                   meta={metaLine(item)}
-                  rating={mark?.rating}
-                  onList={isOnList(mark?.status)}
+                  entry={marksLoaded ? (mark ?? null) : undefined}
+                  // A grid tap updates the counter at once; the title stays in place (spec §5).
+                  onSaved={(saved) => setMarks((m) => withMark(m, markKey(item.mediaType, item.id), saved))}
                   onChange={refreshMarks}
                 />
               );

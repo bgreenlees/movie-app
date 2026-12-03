@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import PosterCard from "@/components/ui/PosterCard";
-import { isOnList, yearMeta } from "@/lib/posterCard";
+import { posterEntry, yearMeta } from "@/lib/posterCard";
 import TrailerModal from "@/components/movies/TrailerModal";
 import { SkeletonBlock, PosterSkeleton } from "@/components/ui/Skeleton";
 import ErrorState from "@/components/ui/ErrorState";
@@ -57,6 +57,7 @@ function ScrollRow({
   filter,
   watchlistEntries,
   tvEntries,
+  loaded,
   onMovieChange,
   onTVChange,
   onTrailer,
@@ -67,6 +68,8 @@ function ScrollRow({
   filter: MediaFilter;
   watchlistEntries: Record<number, WatchlistEntry>;
   tvEntries: Record<number, TVEntry>;
+  /** Whether my movie / TV lists have loaded (the poster strips wait for them). */
+  loaded: { movie: boolean; tv: boolean };
   /** Refreshes my marks after a poster card saves a change. */
   onMovieChange: () => void;
   onTVChange: () => void;
@@ -109,7 +112,7 @@ function ScrollRow({
                 posterPath={item.posterPath}
                 overview={item.overview}
                 meta={yearMeta(item.date, item.mediaType)}
-                onList={isOnList(existing?.status)}
+                entry={posterEntry(item.mediaType, existing, loaded[item.mediaType])}
                 onChange={item.mediaType === "movie" ? onMovieChange : onTVChange}
                 onTrailer={() => onTrailer({ ...selected, mediaType: item.mediaType })}
               />
@@ -123,14 +126,16 @@ function ScrollRow({
 
 async function loadWatchlistEntries(): Promise<Record<number, WatchlistEntry> | null> {
   try {
-    const [wantRes, watchedRes] = await Promise.all([
+    // All three lists, so a "not for me" title isn't mistaken for an unlisted one.
+    const [wantRes, watchedRes, notRes] = await Promise.all([
       fetch("/api/watchlist?list=queue"),
       fetch("/api/watchlist?list=rated"),
+      fetch("/api/watchlist?list=notForMe"),
     ]);
-    if (wantRes.ok && watchedRes.ok) {
-      const [wantData, watchedData] = await Promise.all([wantRes.json(), watchedRes.json()]);
+    if (wantRes.ok && watchedRes.ok && notRes.ok) {
+      const [wantData, watchedData, notData] = await Promise.all([wantRes.json(), watchedRes.json(), notRes.json()]);
       const entries: Record<number, WatchlistEntry> = {};
-      [...(wantData.entries || []), ...(watchedData.entries || [])].forEach(
+      [...(wantData.entries || []), ...(watchedData.entries || []), ...(notData.entries || [])].forEach(
         (entry: WatchlistEntry & { movieId: number }) => {
           entries[entry.movieId] = entry;
         }
@@ -168,17 +173,24 @@ export default function NewsPage() {
   const [filter, setFilter] = useState<MediaFilter>("both");
   const [watchlistEntries, setWatchlistEntries] = useState<Record<number, WatchlistEntry>>({});
   const [tvEntries, setTVEntries] = useState<Record<number, TVEntry>>({});
+  const [loaded, setLoaded] = useState({ movie: false, tv: false });
   const [trailerMovie, setTrailerMovie] = useState<TrailerTarget | null>(null);
 
   // Refresh after a mutation (called from event handlers).
   const fetchWatchlist = async () => {
     const entries = await loadWatchlistEntries();
-    if (entries) setWatchlistEntries(entries);
+    if (entries) {
+      setWatchlistEntries(entries);
+      setLoaded((l) => ({ ...l, movie: true }));
+    }
   };
 
   const fetchTVEntries = async () => {
     const entries = await loadTVEntries();
-    if (entries) setTVEntries(entries);
+    if (entries) {
+      setTVEntries(entries);
+      setLoaded((l) => ({ ...l, tv: true }));
+    }
   };
 
   useEffect(() => {
@@ -210,10 +222,16 @@ export default function NewsPage() {
 
     load();
     loadWatchlistEntries().then((entries) => {
-      if (!cancelled && entries) setWatchlistEntries(entries);
+      if (!cancelled && entries) {
+        setWatchlistEntries(entries);
+        setLoaded((l) => ({ ...l, movie: true }));
+      }
     });
     loadTVEntries().then((entries) => {
-      if (!cancelled && entries) setTVEntries(entries);
+      if (!cancelled && entries) {
+        setTVEntries(entries);
+        setLoaded((l) => ({ ...l, tv: true }));
+      }
     });
     return () => {
       cancelled = true;
@@ -270,6 +288,7 @@ export default function NewsPage() {
     filter,
     watchlistEntries,
     tvEntries,
+    loaded,
     onMovieChange: fetchWatchlist,
     onTVChange: fetchTVEntries,
     onTrailer: setTrailerMovie,

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
-import { isOnList, seasonMeta, yearMeta, type SeasonBanner as TVSeasonBanner } from "@/lib/posterCard";
+import { posterEntry, seasonMeta, yearMeta, type SeasonBanner as TVSeasonBanner } from "@/lib/posterCard";
 import TrailerModal from "@/components/movies/TrailerModal";
 import type { TMDBTVShow } from "@/lib/tmdb";
 import Skeleton from "@/components/ui/Skeleton";
@@ -19,6 +19,10 @@ interface TVEntry {
   review?: string | null;
   currentSeason?: number | null;
   currentEpisode?: number | null;
+  inQueue?: boolean;
+  seen?: boolean;
+  notForMe?: boolean;
+  watching?: boolean;
 }
 
 async function loadTVEntries(): Promise<Record<number, TVEntry> | null> {
@@ -37,6 +41,10 @@ async function loadTVEntries(): Promise<Record<number, TVEntry> | null> {
           review: entry.review,
           currentSeason: entry.currentSeason,
           currentEpisode: entry.currentEpisode,
+          inQueue: entry.inQueue,
+          seen: entry.seen,
+          notForMe: entry.notForMe,
+          watching: entry.watching,
         };
       });
       return entries;
@@ -56,6 +64,7 @@ function TVDiscoverInner() {
   const [reloadKey, setReloadKey] = useState(0);
   const [trailer, setTrailer] = useState<{ id: number; title: string } | null>(null);
   const [tvEntries, setTVEntries] = useState<Record<number, TVEntry>>({});
+  const [entriesLoaded, setEntriesLoaded] = useState(false);
   const [seasonBanners, setSeasonBanners] = useState<Record<number, TVSeasonBanner>>({});
   const [columns, setColumns] = useState(6);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -84,14 +93,20 @@ function TVDiscoverInner() {
   // Refresh after a mutation (called from event handlers).
   const fetchTVEntries = useCallback(async () => {
     const entries = await loadTVEntries();
-    if (entries) setTVEntries(entries);
+    if (entries) {
+      setTVEntries(entries);
+      setEntriesLoaded(true);
+    }
   }, []);
 
   // On mount, set state from the promise callback, not synchronously in the effect.
   useEffect(() => {
     let cancelled = false;
     loadTVEntries().then((entries) => {
-      if (!cancelled && entries) setTVEntries(entries);
+      if (!cancelled && entries) {
+        setTVEntries(entries);
+        setEntriesLoaded(true);
+      }
     });
     return () => {
       cancelled = true;
@@ -195,7 +210,7 @@ function TVDiscoverInner() {
                 posterPath={show.poster_path}
                 overview={show.overview}
                 meta={banner ? seasonMeta(banner) : yearMeta(show.first_air_date, "tv")}
-                onList={isOnList(existingEntry?.status)}
+                entry={posterEntry("tv", existingEntry, entriesLoaded)}
                 onChange={fetchTVEntries}
                 onTrailer={() => setTrailer({ id: show.id, title: show.name })}
               />

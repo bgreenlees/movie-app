@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
-import { yearMeta } from "@/lib/posterCard";
+import { posterEntry, yearMeta } from "@/lib/posterCard";
 import { rewatchChip } from "@/lib/ratedList";
 import RatedTab, { RateItButton } from "@/components/lists/RatedTab";
 import AddMovieModal from "@/components/movies/AddMovieModal";
@@ -102,11 +102,12 @@ export default function MyMoviesPage() {
       posterPath={entry.movie.posterPath}
       overview={entry.movie.overview ?? undefined}
       meta={yearMeta(entry.movie.releaseDate, "movie")}
-      // Queue tab: a queued title you've rated is a rewatch. The tab already says the rest.
+      // Watchlist tab: a title on it you've rated is a rewatch. The tab already says the rest.
       statusChip={activeTab === "queue" ? rewatchChip(entry.rating) : null}
-      rating={entry.rating}
-      onList={entry.inQueue}
-      onAdd={() => setSelectedEntry(entry)}
+      chipRating={entry.rating}
+      // Strip taps keep the poster in place with its new state until the next load (spec §5).
+      entry={posterEntry("movie", entry, true)}
+      onChange={() => fetchEntries(activeTab)}
       onTrailer={() => setTrailerMovie({ id: entry.movie.id, title: entry.movie.title })}
     >
       {unrated && <RateItButton title={entry.movie.title} onClick={() => setSelectedEntry(entry)} />}
@@ -135,7 +136,7 @@ export default function MyMoviesPage() {
               boxShadow: activeTab === tab ? "0 1px 3px rgba(0,0,0,0.1)" : "none",
             }}
           >
-            {tab === "queue" ? "Queue" : "Rated"}
+            {tab === "queue" ? "Watchlist" : "Rated"}
           </button>
         ))}
       </div>
@@ -152,8 +153,8 @@ export default function MyMoviesPage() {
       ) : entries.length === 0 ? (
         <EmptyState
           icon="🎬"
-          title="Nothing queued"
-          body="Add titles with + Queue on any poster card."
+          title="Your watchlist is empty"
+          body="Tap + under any poster to add it."
           action={{ label: "Browse Discover", href: "/search" }}
         />
       ) : (

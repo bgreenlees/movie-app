@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
-import { episodeMeta, seasonProgress, yearMeta } from "@/lib/posterCard";
+import { episodeMeta, posterEntry, seasonProgress, yearMeta } from "@/lib/posterCard";
 import { rewatchChip } from "@/lib/ratedList";
 import RatedTab, { RateItButton } from "@/components/lists/RatedTab";
 import TrailerModal from "@/components/movies/TrailerModal";
@@ -61,7 +61,7 @@ function daysUntil(dateStr: string | null): number | null {
 
 const TAB_LABELS: Record<Tab, string> = {
   watching: "Watching",
-  queue: "Queue",
+  queue: "Watchlist",
   rated: "Rated",
 };
 
@@ -72,8 +72,8 @@ const EMPTY_STATES: Record<Tab, { title: string; body: string; action: { label: 
     action: { label: "Browse TV shows", href: "/tv" },
   },
   queue: {
-    title: "Nothing queued",
-    body: "Add shows with + Queue on any poster card.",
+    title: "Your watchlist is empty",
+    body: "Tap + under any poster to add a show.",
     action: { label: "Browse TV shows", href: "/tv" },
   },
   // The Rated tab has its own empty state (RatedTab).
@@ -215,9 +215,10 @@ export default function MyTVPage() {
           }
           progress={progress}
           statusChip={activeTab === "queue" ? rewatchChip(entry.rating) : null}
-          rating={entry.rating}
-          onList={entry.inQueue}
-          onAdd={() => setSelectedShow(entry)}
+          chipRating={entry.rating}
+          // Strip taps keep the poster in place with its new state until the next load (spec §5).
+          entry={posterEntry("tv", entry, true)}
+          onChange={() => fetchEntries(activeTab)}
           onTrailer={() => setTrailer({ id: entry.tvShowId, title: entry.tvShow.name })}
         >
           {unrated && <RateItButton title={entry.tvShow.name} onClick={() => setSelectedShow(entry)} />}
