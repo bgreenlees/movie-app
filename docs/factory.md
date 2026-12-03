@@ -72,8 +72,11 @@ The coordinator is the long-lived session on `main`. It's also the most expensiv
 | `wait-pr.sh <issue>... [--interval S]` | Waits (run in background) until a PR that `Closes #N` has a finished `ci` check. |
 | `send.sh <worktree> "<subject>" <file>` | Sends follow-up instructions (e.g. review findings) to the agent in that worktree. |
 | `board.sh <number> "<Stage>" ["<Area>"]` | Moves an issue/PR on the **progress board** (https://github.com/users/bgreenlees/projects/1): In progress on dispatch, In review when its PR opens, Waiting on you for owner decisions, Done on merge. |
+| `prod-check.sh [--since 15m] [--wait]` | Checks the live site for server errors. With `--wait` it waits for the production deploy of `origin/main` to succeed, then reads production request logs (HTTP 5xx) and runtime error logs through the Vercel CLI. Prints one verdict line: `prod-check: OK, 0 errors in 15m` or `prod-check: 3 × 500 on /api/rate/queue: <first error>`. Exit 0 = OK, 1 = errors, 2 = couldn't check (deploy failed, CLI/log failure: never read as OK). Read-only; never touches production env vars or the database. `--self-test` runs the verdict logic on canned data. |
 
 **Keep the board current** (it's how the owner tracks progress): move cards with `board.sh` at every dispatch, PR, owner decision and merge; owner decisions get an `owner-action` issue so they appear in *Waiting on you*.
+
+**After every merge to `main`:** run `scripts/factory/prod-check.sh --wait` before telling the owner something is live. On 2026-12-02 the Rate page returned 500 on every load (missing `rate_skips` table) and nobody noticed until the owner tried it. A non-zero exit means: tell the owner, and open a fix issue. The Hobby plan keeps runtime logs only ~1h, so run it soon after the merge (the default window is 15m; don't pass more than `--since 1h`). If the merge changed `prisma/schema.prisma`, the script also prints a reminder: the owner must compare the production schema before/after (`prisma migrate diff`) and never `prisma db push` production as-is, because it would drop `news_cache`/`price_cache`.
 
 **After every batch:** update the Factory state issue (in flight, waiting on owner, next up, decisions), and tick the Roadmap (#18) and the feature's tracking issue.
 
