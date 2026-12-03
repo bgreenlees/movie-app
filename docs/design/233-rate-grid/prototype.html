@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rate grid prototype (#233)</title>
+<style>
+/* Tokens copied from app/globals.css (Cinema dark; light follows prefers-color-scheme as in the app). */
+:root{--bg:#0b0b0f;--surface:#15151c;--surface-2:#1f1f29;--border:#2e2e3a;--text:#f4f4f6;--muted:#a1a1aa;--accent:#7c3aed;--accent-hover:#6d28d9;--accent-text:#c4b5fd;--focus:#c4b5fd;--danger:#f87171;
+--r-chip:6px;--r-control:10px;--r-card:12px;--card:0 1px 2px rgb(0 0 0/.3)}
+:root[data-theme=light]{--bg:#f6f6f8;--surface:#fff;--surface-2:#ececf1;--border:#d9d9e0;--text:#18181b;--muted:#52525b;--accent-text:#6d28d9;--focus:#6d28d9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Lato,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1{font-family:"Playfair Display",Georgia,serif;font-size:1.875rem;line-height:2.25rem;margin:0}
+/* unchanged chrome (stand-ins) */
+.hdr{height:64px;border-bottom:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-weight:700}
+.hdr .logo{width:34px;height:24px;border-radius:12px;background:linear-gradient(90deg,#7c3aed 50%,#fb7185 50%)}
+.hdr nav{display:none;gap:22px;font-weight:400;font-size:14px}.hdr nav b{background:var(--accent);color:#fff;padding:6px 10px;border-radius:var(--r-control);font-weight:700}
+.tabs{position:fixed;inset:auto 0 0 0;height:56px;background:var(--surface);border-top:1px solid var(--border);display:flex;z-index:40}
+.tabs span{flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:11px;color:var(--muted)}.tabs .on{color:var(--accent-text);font-weight:700}
+main{padding-bottom:72px}
+/* NEW: sticky counter */
+.bar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.bar .in{max-width:80rem;margin:0 auto;padding:10px 16px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px}
+.bar h1{font-size:22px;line-height:28px}
+.cnt{font-size:13px;line-height:18px;color:var(--muted);text-align:right}.cnt strong{color:var(--text)}
+.prog{height:3px;background:var(--border);margin-top:9px}.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.wrap{max-width:80rem;margin:0 auto;padding:16px 16px 0}
+/* POSTER_GRID (lib/posterGrid.ts) */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:360px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:640px){.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}}
+.card{min-width:0;display:flex;flex-direction:column}
+.pst{position:relative;aspect-ratio:2/3;border-radius:var(--r-card);background:var(--surface-2);box-shadow:var(--card);overflow:hidden}
+.pst img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .15s}
+.pst::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgb(0 0 0/.7),transparent 45%);pointer-events:none}
+.chip{position:absolute;left:8px;top:8px;z-index:2;border-radius:var(--r-chip);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:4px 8px;font-size:12px;font-weight:700;line-height:16px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text);pointer-events:none}
+.q{position:absolute;right:8px;bottom:8px;z-index:2;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#f4f4f6;color:#0b0b0f;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.q::before{content:"";position:absolute;inset:-6px}
+.q[aria-pressed=true]{background:var(--accent);color:#fff}
+.q svg{width:16px;height:16px}.q .ck{display:none}.q[aria-pressed=true] .ck{display:block}.q[aria-pressed=true] .pl{display:none}
+/* NEW: rating row */
+.rate{display:grid;grid-template-columns:repeat(3,1fr);margin-top:6px;height:48px;border:1px solid var(--border);border-radius:var(--r-control);background:var(--surface-2);overflow:hidden}
+.rate button{font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .12s,opacity .12s}
+.rate button+button{border-left:1px solid var(--border)}
+.rate button:hover{background:color-mix(in srgb,var(--text) 10%,transparent)}
+.rate button[aria-pressed=true]{background:var(--text);color:var(--bg)}
+.rate.has button[aria-pressed=false]{opacity:.35}
+.card.done .pst img{opacity:.5}
+.cap{margin-top:6px;min-width:0}.cap h3{margin:0;font-size:13px;line-height:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap p{margin:0;font-size:13px;line-height:18px;color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* states */
+.sk{background:var(--surface-2);border-radius:var(--r-card);animation:p 1.4s infinite}.sk.pst2{aspect-ratio:2/3}.sk.row{height:48px;margin-top:6px;border-radius:var(--r-control)}.sk.l{height:12px;margin-top:10px;width:80%;border-radius:4px}
+@keyframes p{50%{opacity:.55}}@media(prefers-reduced-motion:reduce){.sk{animation:none}}
+.more{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 0 8px;text-align:center;color:var(--muted);font-size:13px}
+.more b{color:var(--text);font-size:15px}
+.btn{height:44px;padding:0 20px;border-radius:var(--r-control);border:1px solid var(--border);font-weight:700;background:var(--surface-2);color:var(--text)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.err{border:1px solid var(--border);background:var(--surface);border-radius:var(--r-card);padding:20px;text-align:center;margin-top:24px}
+@media(min-width:1024px){.hdr nav{display:flex}.tabs{display:none}main{padding-bottom:40px}.bar .in{padding:14px 32px 0}.wrap{padding:24px 32px 0}.bar h1{font-size:30px;line-height:36px}}
+/* annotations (never built) */
+.tag{position:absolute;z-index:9;background:#facc15;color:#111;font:700 11px/1.2 Lato,sans-serif;padding:3px 6px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+</style></head><body>
+<header class="hdr"><span class="logo"></span><nav><span>Discover</span><span>What to Watch</span><span>New Releases</span><span>News</span><span>My Movies</span><span>My TV</span><b>Rate</b></nav><span>⌕ &nbsp; ☼ &nbsp; ◯</span></header>
+<div class="bar"><div class="in"><h1>Rate</h1><p class="cnt" id="cnt" aria-live="polite"></p></div><div class="prog"><i id="pg"></i></div></div>
+<main><div class="wrap"><div class="grid" id="grid"></div><div id="tail"></div></div></main>
+<nav class="tabs"><span>Discover</span><span>Watch</span><span>New</span><span>Movies</span><span>TV</span><span class="on">Rate</span></nav>
+<script>
+const ITEMS=[{"t":"Interstellar","p":"/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg","y":2014,"m":"movie"},{"t":"Game of Thrones","p":"/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg","y":2011,"m":"tv"},{"t":"Inception","p":"/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg","y":2010,"m":"movie"},{"t":"Stranger Things","p":"/uOOtwVbSr4QDjAGIifLDwpb2Pdl.jpg","y":2016,"m":"tv"},{"t":"The Avengers","p":"/RYMX2wcKCBAr24UyPD7xwmjaTn.jpg","y":2012,"m":"movie"},{"t":"Money Heist","p":"/reEMJA1uzscCbkpeRJeTT2bjqUp.jpg","y":2017,"m":"tv"},{"t":"The Dark Knight","p":"/qJ2tW6WMUDux911r6m7haRef0WH.jpg","y":2008,"m":"movie"},{"t":"Breaking Bad","p":"/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg","y":2008,"m":"tv"},{"t":"Avatar","p":"/gKY6q7SjCkAU6FqvqWybDYgUKIF.jpg","y":2009,"m":"movie"},{"t":"The Walking Dead","p":"/ng3cMtxYKt1OSQYqFlnKWnVsqNO.jpg","y":2010,"m":"tv"},{"t":"Deadpool","p":"/3E53WEZJqP6aM84D8CckXx4pIHw.jpg","y":2016,"m":"movie"},{"t":"Squid Game","p":"/1QdXdRYfktUSONkl1oD5gc6Be0s.jpg","y":2021,"m":"tv"},{"t":"Avengers: Infinity War","p":"/7WsyChQLEftFiDOVTGkv3hFpyyt.jpg","y":2018,"m":"movie"},{"t":"Lucifer","p":"/ekZobS8isE6mA53RAiGDG93hBxL.jpg","y":2016,"m":"tv"},{"t":"Fight Club","p":"/jSziioSwPVrOy9Yow3XhWIBDjq1.jpg","y":1999,"m":"movie"},{"t":"Riverdale","p":"/d8mmn9thQ5dBk2qbv6BCqGUXWK3.jpg","y":2017,"m":"tv"},{"t":"The Shawshank Redemption","p":"/9cqNxx0GxF0bflZmeSMuL5tnGzr.jpg","y":1994,"m":"movie"},{"t":"The Boys","p":"/in1R2dDc421JxsoRWaIIAqVI2KE.jpg","y":2019,"m":"tv"},{"t":"Pulp Fiction","p":"/vQWk5YBFWF4bZaofAbv0tShwBvQ.jpg","y":1994,"m":"movie"},{"t":"WandaVision","p":"/glKDfE6btIRcVB5zrjspRIs4r52.jpg","y":2021,"m":"tv"},{"t":"Forrest Gump","p":"/Cw4hIUIAmSYfK9QfaUW5igp9La.jpg","y":1994,"m":"movie"},{"t":"The Big Bang Theory","p":"/euKFiO5M125rpngFRBbSW83beeI.jpg","y":2007,"m":"tv"},{"t":"Guardians of the Galaxy","p":"/r7vmZjiyZw9rpJMQJdXpjgiCOk9.jpg","y":2014,"m":"movie"},{"t":"The Good Doctor","p":"/luhKkdD80qe62fwop6sdrXK9jUT.jpg","y":2017,"m":"tv"},{"t":"Harry Potter and the Philosopher's Stone","p":"/wuMc08IPKEatf9rnMNXvIDxqP4W.jpg","y":2001,"m":"movie"},{"t":"Loki","p":"/kEl2t3OhXc3Zb9FBh1AuYzRTgZp.jpg","y":2021,"m":"tv"},{"t":"Avengers: Endgame","p":"/jtDv3lCnST0fZRvdYFwR5CVwK2x.jpg","y":2019,"m":"movie"},{"t":"The Flash","p":"/yZevl2vHQgmosfwUdVNzviIfaWS.jpg","y":2014,"m":"tv"},{"t":"The Matrix","p":"/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg","y":1999,"m":"movie"},{"t":"Rick and Morty","p":"/owhkU6KRqdXoUQpjV8uyZGPtX58.jpg","y":2013,"m":"tv"},{"t":"Iron Man","p":"/78lPtwv72eTNqFW9COBYI0dWDJa.jpg","y":2008,"m":"movie"},{"t":"Peaky Blinders","p":"/vUUqzWa2LnHIVqkaKVlVGkVcZIW.jpg","y":2013,"m":"tv"},{"t":"Django Unchained","p":"/7oWY8VDWW7thTzWh3OKYRkWUlD5.jpg","y":2012,"m":"movie"},{"t":"The Mandalorian","p":"/sWgBv7LV2PRoQgkxwlibdGXKz1S.jpg","y":2019,"m":"tv"},{"t":"The Lord of the Rings: The Fellowship of the Ring","p":"/6oom5QYQ2yQTMJIbnvbkBL9cHo6.jpg","y":2001,"m":"movie"},{"t":"The Simpsons","p":"/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg","y":1989,"m":"tv"},{"t":"Joker","p":"/udDclJoHjfjb8Ekgsd4FDteOkCU.jpg","y":2019,"m":"movie"},{"t":"Euphoria","p":"/aJrG7OkoTMPWG5c8opz8a93AZPY.jpg","y":2019,"m":"tv"},{"t":"Titanic","p":"/9xjZS2rlVxm8SFx8kPC3aIGCOYQ.jpg","y":1997,"m":"movie"},{"t":"Grey's Anatomy","p":"/gO8Fo47KV1opiutRDdBS5jclTQB.jpg","y":2005,"m":"tv"},{"t":"The Lord of the Rings: The Return of the King","p":"/rCzpDGLbOoPwLjy3OAm5NUPOTrC.jpg","y":2003,"m":"movie"},{"t":"Wednesday","p":"/9PFonBhy4cQy7Jz20NpMygczOkv.jpg","y":2022,"m":"tv"},{"t":"The Wolf of Wall Street","p":"/kW9LmvYHAaS9iA0tHmZVq8hQYoq.jpg","y":2013,"m":"movie"},{"t":"The Umbrella Academy","p":"/qhcwrnnCnN8NE1N6XXKHFmveJR9.jpg","y":2019,"m":"tv"},{"t":"Shutter Island","p":"/nrmXQ0zcZUL8jFLrakWc90IR8z9.jpg","y":2010,"m":"movie"},{"t":"The Vampire Diaries","p":"/aBkVgChtyyJaHyZh1gfd8DbzQon.jpg","y":2009,"m":"tv"},{"t":"Avengers: Age of Ultron","p":"/4ssDuvEDkSArWEdyBl2X5EHvYKU.jpg","y":2015,"m":"movie"},{"t":"Friends","p":"/2koX1xLkpTQM4IZebYvKysFW1Nh.jpg","y":1994,"m":"tv"},{"t":"The Dark Knight Rises","p":"/hr0L2aueqlP2BYUblTTjmtn0hw4.jpg","y":2012,"m":"movie"},{"t":"Elite","p":"/3NTAbAiao4JLzFQw6YxP1YZppM8.jpg","y":2018,"m":"tv"},{"t":"Inglourious Basterds","p":"/aupnPtagH9JVBuMrGEanf4iqXEQ.jpg","y":2009,"m":"movie"},{"t":"The Falcon and the Winter Soldier","p":"/6kbAMLteGO8yyewYau6bJ683sw7.jpg","y":2021,"m":"tv"},{"t":"The Lord of the Rings: The Two Towers","p":"/5VTN0pR8gcqV3EPUHHfMGnJYN9L.jpg","y":2002,"m":"movie"},{"t":"The 100","p":"/wHIMMLFsk32wIzDmawWkYVbxFCS.jpg","y":2014,"m":"tv"},{"t":"Mad Max: Fury Road","p":"/ulcAi4dKpAjHwYGS08vNyx9H6I9.jpg","y":2015,"m":"movie"},{"t":"Naruto Shippūden","p":"/kV27j3Nz4d5z8u6mN3EJw9RiLg2.jpg","y":2007,"m":"tv"},{"t":"Captain America: Civil War","p":"/rAGiXaUfPzY7CDEyNKUofk3Kw2e.jpg","y":2016,"m":"movie"},{"t":"Supernatural","p":"/8iixmfGx5EIFPdpNvB2JvI3VIqX.jpg","y":2005,"m":"tv"},{"t":"Harry Potter and the Chamber of Secrets","p":"/sdEOH0992YZ0QSxgXNIGLq1ToUi.jpg","y":2002,"m":"movie"},{"t":"Chernobyl","p":"/hlLXt2tOPT6RRnjiUmoxyG1LTFi.jpg","y":2019,"m":"tv"}];
+const q=new URLSearchParams(location.search);const state=q.get("state")||"";const demo=q.get("demo");
+if(q.get("theme")==="light")document.documentElement.dataset.theme="light";
+const rated={},queued={};let n=0;const TARGET=10,LABEL={1:"Didn't like",2:"Liked",3:"Loved"},EMO={1:"👎",2:"👍",3:"♥"};
+const SEEN=new Set([0,1,2]); // demo only: real data puts "Seen, not rated" titles first
+if(demo){[[3,2],[4,3],[6,1],[7,3],[9,2],[10,3],[12,2],[13,2]].forEach(([i,r])=>rated[i]=r);[5,13,16].forEach(i=>queued[i]=1);[0,1].forEach(i=>rated[i]=[3,2][i]);if(demo==="10"){[14,15].forEach((i,k)=>rated[i]=2)}}
+const PL='<svg class="pl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+function card(it,i){const r=rated[i]||0;return `<article class="card ${r?"done":""}" data-i="${i}"><div class="pst"><img src="https://image.tmdb.org/t/p/w342${it.p}" alt="" loading="lazy">${SEEN.has(i)?'<span class="chip">Seen</span>':""}<button class="q" aria-pressed="${!!queued[i]}" aria-label="${queued[i]?"Queued":"Queue"}: ${it.t}">${PL}</button></div>
+<div class="rate ${r?"has":""}" role="group" aria-label="Rate ${it.t}">${[1,2,3].map(v=>`<button aria-pressed="${r===v}" aria-label="${LABEL[v]}" title="${LABEL[v]}"><span aria-hidden="true">${EMO[v]}</span></button>`).join("")}</div>
+<div class="cap"><h3 title="${it.t}">${it.t}</h3><p>${it.y||""} · ${it.m==="tv"?"TV":"Movie"}</p></div></article>`}
+function skel(k){return Array.from({length:k},()=>'<div><div class="sk pst2"></div><div class="sk row"></div><div class="sk l"></div></div>').join("")}
+function count(){return Object.keys(rated).length}
+function head(){const c=count();document.getElementById("cnt").innerHTML=c>=TARGET?`<strong>${c} rated</strong> · picks are sharper`:c?`<strong>${c} rated</strong> · ${TARGET-c} more for better picks`:`Rate ${TARGET} for better picks`;document.getElementById("pg").style.width=Math.min(100,c/TARGET*100)+"%"}
+function render(){const g=document.getElementById("grid"),t=document.getElementById("tail");
+ if(state==="loading"){g.innerHTML=skel(12);t.innerHTML="";head();return}
+ if(state==="error"){g.innerHTML="";t.innerHTML='<div class="err"><b>Couldn\'t load titles to rate</b><p style="color:var(--muted);font-size:13px;margin:6px 0 14px">Check your connection and try again.</p><button class="btn pri">Retry</button></div>';head();return}
+ const k=+(q.get("n")||ITEMS.length);g.innerHTML=ITEMS.slice(0,k).map(card).join("");
+ t.innerHTML= state==="more"?`<div class="grid" style="margin-top:12px">${skel(3)}</div>`: state==="moreerr"?'<div class="more"><b>Couldn\'t load more titles</b><button class="btn" style="margin-top:6px">Try again</button></div>': state==="end"?'<div class="more"><b>That\'s everything for now</b>New titles show up as you watch and rate more.<button class="btn pri" style="margin-top:10px">See your picks</button></div>':'<div class="more" id="sentinel"><button class="btn">Load more</button></div>';
+ head()}
+document.getElementById("grid").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const c=b.closest(".card"),i=+c.dataset.i;
+ if(b.classList.contains("q")){queued[i]?delete queued[i]:queued[i]=1}else{const v=[...b.parentNode.children].indexOf(b)+1;rated[i]===v?delete rated[i]:rated[i]=v}
+ const f=document.activeElement===b;const idx=[...b.parentNode.children].indexOf(b);const cls=b.className;render();const nb=document.querySelector(`.card[data-i="${i}"] ${cls==="q"?".q":".rate button:nth-child("+(idx+1)+")"}`);if(nb&&f)nb.focus()});
+render();
+</script></body></html>
