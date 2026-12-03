@@ -1,93 +1,173 @@
-# #237: Rate and queue under every poster, trailer below
+# #237: Rate and add to Watchlist under every poster, trailer below
 
-Issue #237. Builds on #218 (`docs/design/218-rate-or-queue/spec.md`), which gave the card and the detail page their thumbs and the "+ Queue" toggle. This changes **only** the poster's own controls, plus the button order in the card and on the detail page.
+Issue #237, revised after the owner's feedback on PR #238. Builds on #218 (`docs/design/218-rate-or-queue/spec.md`).
 
-The images are real screenshots of the local app (dev login, dark theme, Playwright) at 390×844, 360×780 and 1280×900. The "after" images were made by restyling the live Discover page in the browser with the app's own tokens. **The yellow tags are notes for you. Don't build them.**
+**Decided by the owner:** 2 posters across on phones (old option B); the same order in the card and on the detail page; "Add a note" and "Not for me" stay in the card; the corner rating badge goes; **"Queue" becomes "Watchlist"** everywhere; flat monochrome icons, with colour only where it carries meaning (a loved title gets a red heart).
 
-| | Today | After |
+**Still open:** which of the three directions below (a, b, c) to build, and whether to add an icon library.
+
+The images are real screenshots of the local app (dev login, Playwright) at 390×844, 360×780 and 1280×900. The "after" images restyle the live Discover page in the browser with the app's tokens, the two proposed colour tokens, and the icon set below. **The yellow tags are notes. Don't build them.**
+
+| | Image |
+|---|---|
+| Today | `01-before-grid-{390,360,1280}`, `02-before-card-*`, `03-before-detail-*` |
+| (a) One bar | `10-dir-a-bar-{390,360,1280}` |
+| (b) Four circles | `11-dir-b-circles-{390,360,1280}` |
+| (c) Tray on the poster (**recommended**) | `12-dir-c-tray-{390,360,1280}`, light theme `13-dir-c-tray-{390,1280}-light` |
+| Card, direction c | `30-card-c-{390,1280}`, light `30-card-c-390-light` |
+| Detail page, direction c | `31-detail-c-{390,1280}` |
+
+The first row of each 1280 shot shows every state, left to right: **resting · loved · on watchlist · liked + on watchlist · didn't like · keyboard focus (on 👍) · pressed (on ♥)**. The phone shots show the first four.
+
+---
+
+## 1. Design pass (frontend-design skill: plan, critique, revise)
+
+**Plan.** The subject is a personal film diary. You make a snap judgement on a poster, so the controls should behave like a quick mark in the margin, not a form. Palette: the Cinema dark tokens, plus two meaning colours (§3). Type: unchanged (Lato UI). Layout: the poster is the hero, the four marks belong to it, and the trailer is a footnote.
+
+**Critique of the first round (A/B in the earlier commit) against the skill's "generated" tells:**
+| Tell | Where it showed | Change |
 |---|---|---|
-| Grid (Discover) | `01-before-grid-{390,360,1280}` | A: `10-after-A-grid-{390,360,1280}`, toast: `11-after-A-queued-toast-390` · B: `20-after-B-grid-{390,360}` |
-| Poster card (opens on tap) | `02-before-card-{390,1280}` | `30-after-card-{390,1280}` |
-| Detail page | `03-before-detail-{390,1280}` | `31-after-detail-{390,1280}` |
+| Emoji as UI icons (three different art styles: yellow 3-D thumbs, a text ♥, a stroked +) | every poster | One stroked icon family (§2) |
+| Identical rounded boxes, box inside box | a 3-button pill next to a separate square, under a rounded poster, above a rounded trailer box | (c) removes every box: the icons sit on one tray that is part of the poster |
+| One radius on everything | poster 12, pill 10, square 10, trailer 10 | Radius only where an object ends: the poster card (12). Controls inside it have none, and focus rings are square-ish insets |
+| Decorative colour / fills that don't mean anything | "selected" was a white fill whatever you picked | Colour appears only with meaning: red = loved, blue = liked, purple = on your watchlist (§3) |
+| Every control shouting equally | the trailer was a full bordered button, as loud as the rating | Trailer is a quiet text button in `text-muted` |
 
-In every "after" grid, the 2nd poster is **rated** (♥ filled) and the 3rd is **queued** (purple ✓).
+**Revised and re-checked:** after the change, each direction still passes the tap-target and contrast checks in §5.
 
-## What's wrong today (from the screenshots)
-- **▶ on the poster** looks like "play the film". It only plays a trailer.
-- **+ on the poster** doesn't say what it adds to. It opens the card.
-- **Rating needs two taps** (open the card, then rate). There's no rating on the grid at all.
-- The order differs: the card is `▶ · 👎👍♥ · + Queue`, the detail page is `+ Queue · 👎👍♥ · Trailer · Share`.
-- Discover's grid doesn't show your rating or queue state at all (the rated and queued titles in `01-` look like any other). The other grids pass `rating` and `onList`, but each in its own way.
+## 2. Icons: one family
 
-## Option A: the owner's layout, as drawn
+The app has no icon set today. `ThumbRating.tsx` mixes a filled Material thumb with a Heroicons heart, `PosterCard` and `TrailerButton` each draw their own ▶, and `components/detail/icons.tsx` has a separate +/✓.
+
+The mocks use **Lucide** geometry: a 24px grid, 2px stroke, round caps and joins. The icons are `thumbs-down`, `thumbs-up`, `heart`, `plus`, `check` and `play`. At rest each is an outline; when selected, the same path is filled (`fill="currentColor"`). Shown at 20px on posters and 22px in the card and on the detail page.
+
+**Owner decision: how to get them.**
+- **Recommended: add `lucide-react`.** It's one maintained family, so every future icon (share, note, ban, search) matches without anyone hand-drawing it. Each icon is imported separately, so only the ones we use are shipped. The ISC licence is permissive. Use: `<ThumbsUp size={20} strokeWidth={2} aria-hidden />`, and pass `fill="currentColor"` for the selected state.
+- Alternative: copy these six paths into `components/ui/icons.tsx` (keeping Lucide's ISC notice). No new dependency, but the next icon has to be copied by hand and checked against the family.
+
+Either way, remove the old drawings: `ThumbRating`'s paths, `PosterCard`'s ▶ and +/✓, `TrailerButton`'s ▶, and `detail/icons.tsx`'s Plus/Check. Also update `rewatchChip` in `lib/ratedList.ts`, which still uses emoji ("Rewatch ♥"): make it "Rewatch" plus the same icon at 12px in its colour.
+
+## 3. Colour: flat, and only for meaning
+
+At rest, every icon is outlined in `text-muted`. Colour appears only for a state, and each colour means one thing everywhere: on the grid, in the card and on the detail page.
+
+| State | Icon | Colour | Token |
+|---|---|---|---|
+| Resting (any) | outline | `--color-muted` | existing |
+| **Loved** | heart, filled | red | **new `--color-love`**: dark `#fb7185`, light `#e11d48` |
+| **Liked** | thumb up, filled | blue | **new `--color-like`**: dark `#38bdf8`, light `#0369a1` |
+| **Didn't like** | thumb down, filled | no hue (`--color-text`: white in dark, near-black in light) | existing |
+| **On watchlist** | + becomes ✓ | purple | (a)/(b): `bg-accent` + white ✓ · (c): ✓ in `--color-accent-text` |
+
+The other icons keep their resting look when one is selected: only the chosen one changes, so you can see what you picked at a glance.
+
+**Why these choices**
+- **Two new tokens, not existing ones:** `--color-danger` is already red, and `--color-success` is already green, but they mean "error" and "it worked". Reusing them would give one colour two meanings.
+- **Blue for Like, not green:** green would sit next to `success` and amber next to `warning`. Blue is the common "liked" colour, and no other token in the app uses it.
+- **No hue for "didn't like":** it's a "no", not an error, so it gets no colour. Filled versus outlined is enough to show you picked it. This also keeps red for love only.
+- **Purple stays "on your list"** (design D2), so it isn't used for anything else on a poster.
+
+**Contrast** (WCAG 1.4.11 asks for at least 3:1 on icons):
+| | on `bg` | on `surface-2` / light `surface-2` |
+|---|---|---|
+| love, dark `#fb7185` | 7.3:1 | 6.1:1 |
+| like, dark `#38bdf8` | 9.2:1 | 7.6:1 |
+| love, light `#e11d48` | 4.4:1 | 4.0:1 |
+| like, light `#0369a1` | 5.5:1 | 5.0:1 |
+| ✓ `accent-text` (dark `#c4b5fd`, light `#6d28d9`) | 10.6:1 / 6.6:1 | 8.8:1 / 6.0:1 |
+| white ✓ on `accent` `#7c3aed` | 5.7:1 | |
+
+Add both tokens to `app/globals.css` in all three places: the `@theme` block, `[data-theme="light"]`, and the `prefers-color-scheme: light` block, which must stay identical.
+
+## 4. The three directions
+
+All three use the same icons, colours, order (👎 👍 ♥ +), sizes and trailer. They differ only in what holds the four buttons.
 
 ```
-[        poster        ]       nothing on the poster itself any more
-[ 👎 ][ 👍 ][ ♥ ][ + ]        rate + queue, always visible
-[      ▶ Trailer       ]
-Title
-2010 · Movie
+(a) one bar               (b) four circles          (c) tray on the poster
+[    poster    ]          [    poster    ]          [    poster    ]
+┌──┬──┬──┬──┐             ( ) ( ) ( ) ( )           │ ▽   △   ♡   + │  ← same card, no boxes
+└──┴──┴──┴──┘                                       └────────────────┘
+▷ Trailer                 ▷ Trailer                 ▷ Trailer
+Title / meta              Title / meta              Title / meta
 ```
 
-`10-after-A-grid-*`. Applies to `PosterCard` everywhere it's used: Discover/Search, New Releases, What to Watch, TV, My Movies, My TV, Rate, and Watch together (`PairCard` wraps `PosterCard`).
+**(a) One bar** (`10-…`). A single `rounded-control border border-border bg-surface-2` bar of four equal segments with 1px `border-border` dividers. Watchlist on: that segment fills with `bg-accent`, white ✓.
+*For:* clearly one control, so it reads as cohesive. *Against:* it's still a bordered box under a rounded poster (box under box), and the purple segment is the loudest thing on the poster.
 
-### Layout (inside `PosterCard`, `<article>` gap stays `gap-2.5` above the caption)
-1. **Poster:** unchanged, minus its controls. Remove the bottom-left ▶, the bottom-right + / ✓ and the top-right rating badge: the row below now shows all three. Keep the top-left status chip (`REWATCH ♥` on Queue) and the TV progress bar.
-2. **Action row**, right under the poster (`mt-1.5`, so 6px): `grid grid-cols-[3fr_1fr] gap-1 h-11`.
-   - **Rating group**, `role="group" aria-label="Your rating for {title}"`: one box, `flex rounded-control border border-border bg-surface-2 p-px`. Three buttons, `flex-1 min-w-0 rounded-[8px] text-[16px] sm:text-[18px] leading-none`, emoji 👎 👍 ♥ (same glyphs and order as `DetailRating`). `hover:bg-surface`. **Selected: `bg-text text-bg`** (the filled look `DetailRating` already uses), `aria-pressed="true"`.
-   - **Queue button**, its own box: `rounded-control border border-border bg-surface-2 text-text`, `PlusIcon` at 16px. **Queued: `bg-accent border-accent text-white`, `CheckIcon`** (purple still means only "on your list", design D2). `aria-pressed`, `aria-label="Add {title} to your queue"` / `"Take {title} off your queue"`, and `title` with the same text for mouse users.
-3. **Trailer button**, `mt-1.5`: `h-9 w-full rounded-control border border-border text-[13px] font-bold text-text inline-flex items-center justify-center gap-1.5 hover:bg-surface-2`, a 12px ▶ (`aria-hidden`) and the word **"Trailer"**. `aria-label="Watch the trailer for {title}"`. Give it the poster controls' 44px hit area: `relative before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']`. Quiet on purpose: outline only, so the rating row reads first. Shown only when the page passes `onTrailer` (as today); without it there's no empty gap.
-4. **Caption** (title, meta, progress, `children`): unchanged, now after the trailer.
-- **Why the buttons sit right under the poster** (owner's order, kept): every card in a grid row has the same poster height, so the action rows line up across the row even when captions or "why" lines differ in length. The thumbs also sit right next to the image you're judging.
+**(b) Four circles** (`11-…`). Four equal 38px `rounded-full bg-surface-2` circles with no border, spread evenly (each button is a quarter of the width, 44px tall). Watchlist on: the circle fills `bg-accent`, white ✓.
+*For:* echoes today's round poster controls, and is the most obviously "buttons". *Against:* four separate blobs are busier, and at 360 the circles are only 1.5px apart.
 
-### Sizes this gives (measured on the mock)
-| Width | Column | Each thumb | Queue | Trailer |
-|---|---|---|---|---|
-| 1280 | 162px | 38 × 40 | 40 × 44 | 162 × 36 |
-| 390 | 111px | **25.5 × 40** | 27 × 44 | 111 × 36 |
-| 360 | 101px | **23 × 40** | 24 × 44 | 101 × 36 |
+**(c) Tray on the poster — recommended** (`12-…`, `13-…`). The poster's bottom corners become square, and a `bg-surface-2 rounded-b-card` tray continues the card below it. The four icons sit on the tray with no boxes of their own. Watchlist on: ✓ in `text-accent-text`.
+*For:* the poster and its marks become one object, and there are no boxes inside boxes. It's the calmest grid, so the colours stand out when something is picked. *Against:* "on watchlist" is quieter here (a purple tick, not a purple fill). If testing shows people miss it, use (b)'s purple fill on the tray cell only.
+
+**Trailer, all directions:** a quiet text button, left-aligned under the row: `inline-flex h-9 items-center gap-1.5 -ml-1 px-1 text-[13px] font-semibold text-muted hover:text-text`, a 14px `play` outline icon, and the word "Trailer". A 44px hit area comes from `relative before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']`. It appears only when `onTrailer` is passed.
+
+## 5. Build spec (direction c)
+
+### Grid (decided)
+`lib/posterGrid.ts`: `grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 sm:gap-4`. Drop `min-[360px]:grid-cols-3`. The loading skeletons share it.
+
+### PosterCard
+1. **Poster:** as today, minus the ▶, +/✓ and rating badge. Keep the top-left chip (Rewatch, now with an icon) and the TV progress bar. In (c), change `rounded-card` to `rounded-t-card` on the poster box and its link.
+2. **Action row** (directly under the poster): `grid grid-cols-4 h-11 rounded-b-card bg-surface-2 touch-manipulation`.
+   - Rating: three `<button>`s inside a `<div role="group" aria-label="Your rating for {title}">`, which spans 3 columns (`col-span-3 grid grid-cols-3`). Each is `flex items-center justify-center text-muted hover:text-text transition-[color,transform] duration-150 active:[&>svg]:scale-[0.88] motion-reduce:transition-none`, with `aria-pressed` and `aria-label` "Didn't like" / "Like" / "Love". Selected classes: `text-text` / `text-like` / `text-love`, with a filled icon.
+   - Watchlist: `<button aria-pressed aria-label="Add {title} to your watchlist" | "Remove {title} from your watchlist">`, with the same `title` text for mouse users. On: `text-accent-text` and the `check` icon.
+   - Focus: `focus-visible:outline-2 focus-visible:-outline-offset-[3px] outline-focus` (inset, so the tray doesn't clip it).
+3. **Trailer** (§4).
+4. **Caption**: unchanged.
+
+Props: replace `rating` + `onList` with `entry?: CardEntry | null` and use `useEntryActions` (as the card does). Discover (`search/page.tsx`) has to start passing it: today its grid shows no rating or watchlist state at all (`01-before-grid-*`).
 
 ### Behaviour
-- **Rate:** one tap saves straight away (optimistic, as on the card). Tapping the filled thumb clears it. A rating never touches the queue. Use the existing `useEntryActions` (`rate`, `setQueue`) so the grid, card and detail page share one code path. Rating a **queued** title shows the #218 toast ("Saved. Watched it?" + "Take it off your queue").
-- **Queue:** one tap toggles it, no menu. Toast **"Added to your queue"** with **Undo** (`11-after-A-queued-toast-390`). Taking it off: "Removed from your queue" + Undo (#218 §3). The toast is how the + explains itself the first time.
-- **Tapping the poster** opens the card, as today. That's where "Add a note" and "Not for me" stay: both are rare, and they need more room than a 111px column.
-- **Pages that drop titles** when they change (Rate page, My Movies Queue tab): keep the poster in place, with its new state, until the user leaves or refreshes. Don't make it vanish under the thumb. (Today `onChange` refreshes when the card closes; from the grid, refresh on the next page load instead.)
-- **State per poster:** every page passes my row for each title (`CardEntry`: id, `rating`, `inQueue`). Replace today's `rating` + `onList` props with one `entry?: CardEntry | null` prop. Discover (`search/page.tsx`) needs to start passing it.
+- Rate: one tap saves (optimistic). Tapping the filled icon clears it. A rating never touches the watchlist. Rating a title on your watchlist shows the #218 toast, renamed: "Saved. Watched it?" + **"Remove from watchlist"**.
+- Watchlist: one tap toggles it. Toast **"Added to your watchlist"** + Undo. Off: **"Removed from your watchlist"** + Undo (with a note: "Removed from your watchlist, with your note").
+- Tapping the poster opens the card, where the note and "Not for me" live.
+- Pages that drop titles on change (Rate, My Movies Watchlist tab): keep the poster in place with its new state until the next load.
 
 ### States
-- **My lists still loading:** the row shows at once with nothing filled, buttons `aria-disabled` and `opacity-60`, so the grid doesn't jump. A tap can't save before we know whether a row exists (the same reason `DetailEntryActions` waits).
-- **Save fails:** put the old fill back, toast.error "Couldn't save your rating" / "Couldn't update your queue".
-- **Signed out** (public pages, if any show posters): no action row; the trailer button stays.
-- **Missing poster / long titles:** unchanged (title in the poster box; caption truncates).
-- **Light theme:** every colour is a token, so it follows the theme. The purple queued button uses `bg-accent text-white`, fine in both.
+- **Your lists still loading:** the row renders with nothing selected, buttons `aria-disabled` + `opacity-60`, so nothing jumps and no tap can save early.
+- **Save failed:** restore the previous state. `toast.error`: "Couldn't save your rating" / "Couldn't update your watchlist".
+- **Missing poster, long titles:** unchanged.
 
-## Option B: same layout, 2 across on phones
+### Card (`CardActions`, `30-card-c-*`) and detail page (`DetailEntryActions`, movie/tv pages, `31-detail-c-*`)
+- **Order everywhere:** rating group, then Watchlist, then Trailer (then Share on the detail page). In the card, Trailer moves to its own full-width row below, labelled at every width.
+- `DetailRating`: icons, not emoji, at 22px. Selected state is the colour plus the filled icon, as on the poster. **Drop the `bg-text text-bg` white fill**, because it's colour without meaning.
+- `QueueButton`, renamed `WatchlistButton`:
+  - Off: `heroSecondaryButton`, `plus` icon, "Watchlist".
+  - On: `heroSecondaryButton`, `check` icon in `text-accent-text`, "On watchlist".
+  - Off is no longer the purple primary button. Purple means "on your list", so it shouldn't also mean "press me".
+  - Labels: aria and `title` "Add {title} to your watchlist" / "Remove {title} from your watchlist".
 
-`20-after-B-grid-{390,360}`. Everything in A, plus one change: in `lib/posterGrid.ts`, phones get **2 columns up to 640px** (`grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]`, dropping `min-[360px]:grid-cols-3`). From 640px up nothing changes.
+## 6. Rename "Queue" to "Watchlist": every user-facing place today
 
-**Why B exists (the rule A breaks):** at 3 across, a phone column is 101–111px, and four buttons get **23–27px each**.
-- Our own rule (designer brief and every earlier spec): tap targets at least **44px**. A gives 25px at 390.
-- **WCAG 2.2 "Target size (minimum)", 2.5.8 (AA): 24 × 24px.** At 360 (a common Android width, the issue asks for it) A's thumbs are **23px wide with no gap between them**, so A fails AA there.
-- Vercel guidelines, Touch & Interaction: the tap should do what you meant. 👎 sits 25px from 👍, and a wrong thumb silently teaches the recommendations the opposite of what you think.
+From `grep -rn "[Qq]ueue" app components lib` (code identifiers like `inQueue` and `?list=queue` can stay; only text people see or hear changes):
 
-B gives **41 × 40** at 390 and **37 × 40** at 360: not quite 44 wide, but well past 24, and a thumb-width apart.
-**Cost:** you see 4 posters per phone screen instead of 6 (the posters are bigger). Every grid page changes on phones, including the loading skeletons (they share `POSTER_GRID_CLASS`).
+| File | Today | New |
+|---|---|---|
+| `components/detail/QueueButton.tsx:40` | "Queue" / "Queued" | "Watchlist" / "On watchlist" |
+| `components/detail/QueueButton.tsx:29` | title "Add {t} to your queue" / "Take {t} off your queue" | "Add {t} to your watchlist" / "Remove {t} from your watchlist" |
+| `components/detail/useEntryActions.tsx:141` | "Couldn't add it to your queue" / "Couldn't take it off your queue" | "Couldn't add it to your watchlist" / "Couldn't remove it from your watchlist" |
+| `components/detail/useEntryActions.tsx:156` | "Take it off your queue" | "Remove from watchlist" |
+| `lib/detailRating.ts:162` | "Removed from your queue[, with your note]" | "Removed from your watchlist[, with your note]" |
+| `app/(main)/watchlist/page.tsx:138` | tab "Queue" | "Watchlist" (tabs: **Watchlist \| Rated**) |
+| `app/(main)/watchlist/page.tsx:155-156` | "Nothing queued" / "Add titles with + Queue on any poster card." | "Your watchlist is empty" / "Tap + under any poster to add it." |
+| `app/(main)/tv/watching/page.tsx:64` | tab "Queue" | "Watchlist" (tabs: **Watching \| Watchlist \| Rated**) |
+| `app/(main)/tv/watching/page.tsx:75-76` | "Nothing queued" / "Add shows with + Queue on any poster card." | "Your watchlist is empty" / "Tap + under any poster to add a show." |
+| `components/movies/MovieDetailModal.tsx:572`, `components/tv/TVShowDetailModal.tsx:648` | title "In your queue" | "On your watchlist" |
+| `lib/ratedList.ts:20` (comment, and the chip it describes) | "the Queue tab" | "the Watchlist tab" |
+| Tests asserting these strings (`*.test.ts[x]`) | | update with the copy |
 
-**My recommendation: B on phones.** The point of this change is that rating is quick and obvious. On a 25px target it's quick but easy to get wrong. On desktop A and B are the same.
+The worker should re-run the grep after building and confirm no "queue" text is left in the UI.
 
-## The card and the detail page: same order everywhere
-
-Yes, use one order: **rate, then queue, then trailer** (then share where there is one). People learn where the thumbs are once.
-
-- **Card** (`CardActions`, `30-after-card-*`): row 1 `[👎 👍 ♥] [+ Queue]` (`DetailRating compact` then `QueueButton`, same size classes as today). Row 2: **Trailer**, labelled at every width (`heroButtonBase heroSecondaryColors w-full mt-2`, drop `labelClassName="hidden sm:inline"`). Then the note line with "Add a note" and "Not for me", unchanged.
-- **Detail page** (`app/movie/[id]/page.tsx`, `app/tv/[id]/page.tsx`, `DetailEntryActions`, `31-after-detail-*`): `DetailRating` first, then `QueueButton`, then Trailer and Share as today. That's a swap of two elements in `DetailEntryActions`'s `Loaded`; the hero wraps (`flex-wrap gap-3`) as today, so at 390 Trailer and Share drop to a second line, as in the shot.
-
-## Accessibility (checked against the Vercel Web Interface Guidelines)
-- Icon-only buttons all have `aria-label`; emoji and icons are `aria-hidden`. Thumbs use `aria-pressed`; the queue uses `aria-pressed`.
-- Focus: `focus-visible:outline-2 outline-offset-2 outline-focus` on every new button (the global focus style). Tab order per poster: poster link, 👎, 👍, ♥, queue, trailer.
-- Toasts are `aria-live="polite"` (react-hot-toast does this).
-- `touch-action: manipulation` on the row, so a quick second tap isn't eaten as a double-tap zoom.
-- Rule knowingly broken: **44px tap targets in width**, in A on phones (25px) and B (37–41px). Heights are 40–44px.
+## 6a. Accessibility check (Vercel Web Interface Guidelines)
+- **Tap targets** (measured on the mocks): 390: **43 × 44** each; 360: **39.5 × 44**; 1280: 40.6 × 44 (mouse). Every button clears WCAG 2.5.8 (24px). Width is under our 44px aim at 360 by 4.5px; there's no gap between targets, but each is 39px+, so mis-taps between neighbours are unlikely. **Rule knowingly bent:** 44px width at 360 (39.5px).
+- Icon-only buttons all have `aria-label`, and icons are `aria-hidden`. Rating and watchlist use `aria-pressed`. The rating group has `role="group"` and a label.
+- Focus: visible `:focus-visible` outline in `--color-focus`, inset so the tray doesn't clip it (`1280` shots, 6th poster). Tab order: poster link, 👎, 👍, ♥, +, Trailer.
+- Pressed: the icon scales to 0.88 (transform only, 150ms, off under `prefers-reduced-motion`).
+- `touch-action: manipulation` on the row. Toasts are `aria-live` (react-hot-toast).
+- Colour is never the only signal: a selected icon is also filled, and the watchlist icon changes shape (+ → ✓).
 
 ## Not changing
-Poster image, hover zoom, caption, status chip, progress bar, grid gaps, the card's header Share icon, the note line, and the detail page's Trailer and Share buttons.
+Poster art, hover zoom, caption, grid gaps, the card header (Share, close), the note line, and the detail page's Share button.
