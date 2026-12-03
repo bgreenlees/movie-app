@@ -48,10 +48,13 @@ export default function RatePage() {
   const [queue, setQueue] = useState<RateItem[]>([]);
   const [exhausted, setExhausted] = useState(false);
   const [last, setLast] = useState<DoneAction | null>(null);
+  const lastRef = useRef<DoneAction | null>(null);
   const [sessionRated, setSessionRated] = useState(0);
 
   const cursorRef = useRef<string | null>(null);
   const fetching = useRef(false);
+  /** The save for the latest action; Undo waits for it so it knows the new row's id. */
+  const pendingSave = useRef<Promise<unknown>>(Promise.resolve());
   const shown = useRef(new Set<string>()); // titles already put in the queue this session
 
   const loadMore = useCallback(async (first = false) => {
@@ -118,8 +121,11 @@ export default function RatePage() {
       const entryId = item.entryId ?? null;
       const done: DoneAction = { item, kind, rating, entryId };
       setLast(done);
+      lastRef.current = done;
       if (kind === "rated") setSessionRated((n) => n + 1);
-      const res = await send(call);
+      const saving = send(call);
+      pendingSave.current = saving;
+      const res = await saving;
       if (!res.ok) {
         toast.error(`Couldn't save your ${kind === "rated" ? "rating" : kind === "queued" ? "queue" : "answer"} for ${item.title}`);
         setQueue((q) => [item, ...q]);
@@ -137,7 +143,8 @@ export default function RatePage() {
 
   const undo = useCallback(async () => {
     if (!last) return;
-    const done = last;
+    await pendingSave.current; // the create may still be in flight
+    const done = last.item === lastRef.current?.item ? lastRef.current : last;
     const call = undoCall(done);
     if (!call) return;
     setLast(null);

@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import toast from "react-hot-toast";
 import {
   ONBOARDING_CLUSTERS as CLUSTERS,
   MIN_PICKS,
@@ -68,6 +70,16 @@ export default function OnboardingModal({ onClose }: OnboardingModalProps) {
         body: JSON.stringify({ movieIds: skipped ? [] : Array.from(selected), skipped }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!skipped) {
+        toast(
+          (t) => (
+            <Link href="/rate" onClick={() => toast.dismiss(t.id)} className="font-bold underline">
+              Rate more on the Rate page
+            </Link>
+          ),
+          { duration: 8000 },
+        );
+      }
       onClose();
     } catch {
       setError("Couldn't save your picks. Check your connection and try again.");
