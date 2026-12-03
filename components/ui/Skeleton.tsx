@@ -5,11 +5,14 @@ export function SkeletonBlock({ className = "" }: { className?: string }) {
   return <div aria-hidden="true" className={`skeleton rounded-card bg-surface-2 ${className}`} />;
 }
 
-/** One poster-shaped placeholder: 2:3 image plus title and meta lines, matching PosterCard's footprint. */
+/** One poster-shaped placeholder: 2:3 image, the 44px strip, title and meta lines, matching PosterCard's footprint. */
 export function PosterSkeleton() {
   return (
     <div aria-hidden="true" className="flex min-w-0 flex-col gap-2.5">
-      <SkeletonBlock className="aspect-[2/3] w-full" />
+      <div className="flex flex-col">
+        <SkeletonBlock className="aspect-[2/3] w-full !rounded-b-none" />
+        <SkeletonBlock className="h-11 w-full !rounded-t-none opacity-60" />
+      </div>
       <div className="flex flex-col gap-1.5">
         <SkeletonBlock className="h-4 w-3/4 !rounded-chip" />
         <SkeletonBlock className="h-3.5 w-1/3 !rounded-chip" />

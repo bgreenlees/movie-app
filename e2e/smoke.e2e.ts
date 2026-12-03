@@ -26,15 +26,15 @@ test("Discover: add a movie to the watchlist from the strip under its poster, th
   const label = await plus.getAttribute("aria-label");
   const title = label!.replace(/^Add /, "").replace(/ to your watchlist$/, "");
   await plus.click();
-  const remove = page.getByRole("button", { name: `Remove ${title} from your watchlist` });
+  const remove = page.getByRole("button", { name: `Remove ${title} from your watchlist`, exact: true });
   await expect(remove).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Added to your watchlist")).toBeVisible();
 
   // Tapping the poster opens the card, with the same order: rate, then Watchlist
-  await page.getByRole("link", { name: `${title}: details` }).first().click();
+  await page.getByRole("link", { name: `${title}: details`, exact: true }).click();
   const card = page.getByRole("heading", { level: 2, name: title, exact: true });
   await expect(card).toBeVisible();
-  await expect(page.getByRole("button", { name: "On watchlist" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "On watchlist", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Close" }).click();
 
   await page.goto("/watchlist");
@@ -111,7 +111,8 @@ test("What to Watch picks fill complete rows at phone, laptop and wide widths", 
     await expect(picks.first()).toBeVisible();
     // Columns of the grid the picks sit in, from the browser's own layout
     const { cols, count } = await picks.first().evaluate((el) => {
-      const grid = el.closest("ul, div.grid") as HTMLElement;
+      // The grid of posters (the strip under each poster is a grid of its own)
+      const grid = el.closest("article")!.parentElement as HTMLElement;
       const template = getComputedStyle(grid).gridTemplateColumns;
       return { cols: template.trim().split(/\s+/).length, count: grid.children.length };
     });
@@ -223,11 +224,11 @@ test("Rate page: the standard poster grid; rate from the strip, saved as seen an
   const title = label!.replace(/^Add /, "").replace(/ to your watchlist$/, "");
 
   // 👍 under the poster rates it straight away (rating alone = seen, not on the watchlist)
-  const strip = page.getByRole("group", { name: `Your rating for ${title}` });
+  const strip = page.getByRole("group", { name: `Your rating for ${title}`, exact: true });
   await strip.getByRole("button", { name: "Like", exact: true }).click();
   await expect(strip.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("1 rated")).toBeVisible();
-  await expect(page.getByRole("button", { name: `Add ${title} to your watchlist` })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: `Add ${title} to your watchlist`, exact: true })).toHaveAttribute("aria-pressed", "false");
 
   // Saved: one rated row, nothing on the watchlist
   const count = async (path: string) => (await (await page.request.get(path)).json()).entries.length as number;
@@ -236,10 +237,10 @@ test("Rate page: the standard poster grid; rate from the strip, saved as seen an
   expect((await count("/api/watchlist?list=queue")) + (await count("/api/tv/watchlist?list=queue"))).toBe(0);
 
   // The card shows the same rating
-  await page.getByRole("link", { name: `${title}: details` }).first().click();
+  await page.getByRole("link", { name: `${title}: details`, exact: true }).click();
   await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeVisible();
   await expect(
-    page.getByRole("group", { name: `Your rating for ${title}` }).last().getByRole("button", { name: "Like", exact: true }),
+    page.getByRole("group", { name: `Your rating for ${title}`, exact: true }).last().getByRole("button", { name: "Like", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Close" }).click();
 });

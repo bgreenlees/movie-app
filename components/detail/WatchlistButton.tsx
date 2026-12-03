@@ -22,7 +22,8 @@ export default function WatchlistButton({ title, inQueue, onToggle, sizeClassNam
     <button
       type="button"
       aria-pressed={inQueue}
-      aria-label={label}
+      // The visible text is the accessible name (WCAG 2.5.3, label in name); the title adds the
+      // full sentence for mouse users.
       title={label}
       onClick={onToggle}
       className={`${heroButtonBase} ${inQueue ? heroPrimaryColors : heroSecondaryColors} ${sizeClassName} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}

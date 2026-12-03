@@ -33,12 +33,12 @@ describe("WatchlistButton", () => {
     const off = renderToStaticMarkup(<WatchlistButton title="Heat" inQueue={false} onToggle={noop} />);
     expect(off).toContain('aria-pressed="false"');
     expect(off).toContain(">Watchlist<");
-    expect(off).toContain('aria-label="Add Heat to your watchlist"');
+    expect(off).toContain('title="Add Heat to your watchlist"');
     expect(off).not.toContain("bg-accent");
     const on = renderToStaticMarkup(<WatchlistButton title="Heat" inQueue onToggle={noop} />);
     expect(on).toContain('aria-pressed="true"');
     expect(on).toContain(">On watchlist<");
-    expect(on).toContain('aria-label="Remove Heat from your watchlist"');
+    expect(on).toContain('title="Remove Heat from your watchlist"');
     expect(on).toContain("bg-accent text-white");
   });
 });
