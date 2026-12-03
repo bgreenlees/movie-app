@@ -25,14 +25,14 @@ function Shelf({
   subtitle,
   items,
   hasEntry,
-  onAdd,
+  onChange,
   onTrailer,
 }: {
   title: string;
   subtitle: string;
   items: ShelfItem[];
   hasEntry: (t: ShelfItem) => boolean;
-  onAdd: (t: PairCardTitle) => void;
+  onChange: () => void;
   onTrailer: (t: PairCardTitle) => void;
 }) {
   // Empty shelves are hidden
@@ -48,7 +48,7 @@ function Shelf({
       <ul className={PAIR_GRID}>
         {items.map((item) => (
           <li key={keyOf(item)}>
-            <PairCard item={item} caption={ratingLabel(item.rating)} hasEntry={hasEntry(item)} onAdd={() => onAdd(item)} onTrailer={() => onTrailer(item)} />
+            <PairCard item={item} caption={ratingLabel(item.rating)} hasEntry={hasEntry(item)} onChange={onChange} onTrailer={() => onTrailer(item)} />
           </li>
         ))}
       </ul>
@@ -68,14 +68,14 @@ export default function WatchTogetherShelves({
   partnerName,
   media,
   hasEntry,
-  onAdd,
+  onChange,
   onTrailer,
 }: {
   partnerId: string;
   partnerName: string | null;
   media: MediaChoice;
   hasEntry: (t: { id: number; mediaType: "movie" | "tv" }) => boolean;
-  onAdd: (t: PairCardTitle) => void;
+  onChange: () => void;
   onTrailer: (t: PairCardTitle) => void;
 }) {
   const [data, setData] = useState<ShelvesData | null>(null);
@@ -134,7 +134,7 @@ export default function WatchTogetherShelves({
         subtitle="Movies and shows on both your lists"
         items={both}
         hasEntry={hasEntry}
-        onAdd={onAdd}
+        onChange={onChange}
         onTrailer={onTrailer}
       />
       <Shelf
@@ -142,7 +142,7 @@ export default function WatchTogetherShelves({
         subtitle={`Titles ${name} rated ♥ or 👍 that aren't on your lists yet, loves first`}
         items={theirs}
         hasEntry={hasEntry}
-        onAdd={onAdd}
+        onChange={onChange}
         onTrailer={onTrailer}
       />
       <Shelf
@@ -150,7 +150,7 @@ export default function WatchTogetherShelves({
         subtitle={`Titles you rated ♥ or 👍 that aren't on ${name}'s lists yet, loves first`}
         items={mine}
         hasEntry={hasEntry}
-        onAdd={onAdd}
+        onChange={onChange}
         onTrailer={onTrailer}
       />
       {both.length + theirs.length + mine.length === 0 && (

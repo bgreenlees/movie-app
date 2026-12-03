@@ -17,19 +17,24 @@ test("dev login signs in and lands on Discover with posters", async ({ page }) =
   await expect(page.getByRole("button", { name: /^Add Stub .* to a list$/ }).first()).toBeVisible();
 });
 
-test("Discover: add a movie to Want to Watch and see it on My Movies", async ({ page }) => {
+test("Discover: queue a movie from the poster card and see it on My Movies", async ({ page }) => {
   await signIn(page, newTestEmail("add"));
   await page.goto("/search");
 
-  await page.getByRole("button", { name: /^Add Stub Movie \d+ to a list$/ }).first().click();
-  const sheetTitle = page.getByRole("heading", { name: /^Add "Stub Movie \d+"$/ });
-  await expect(sheetTitle).toBeVisible();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sheetTitle).toBeHidden();
+  // "+" opens the poster card; "Queue" is one tap, independent of rating (#220)
+  const plus = page.getByRole("button", { name: /^Add Stub Movie \d+ to a list$/ }).first();
+  const label = await plus.getAttribute("aria-label");
+  const title = label!.replace(/^Add /, "").replace(/ to a list$/, "");
+  await plus.click();
+  await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeVisible();
+  const queue = page.getByRole("button", { name: "Queue", exact: true });
+  await queue.click();
+  await expect(page.getByRole("button", { name: "Queued", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Close" }).click();
 
   await page.goto("/watchlist");
   await expect(page.getByRole("heading", { name: "My Movies" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Stub Movie \d+$/ }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, exact: true }).first()).toBeVisible();
 });
 
 test("Discover: reaching the bottom loads more titles, with no duplicates", async ({ page }) => {

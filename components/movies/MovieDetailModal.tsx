@@ -5,9 +5,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { TMDBWatchProvider, TMDBMovie } from "@/lib/tmdb";
 import { canonicalProviderId } from "@/lib/providers";
-import AddMovieModal from "./AddMovieModal";
+import CardActions from "@/components/detail/CardActions";
+import { loadMyEntries } from "@/lib/myEntries";
+import type { CardEntry } from "@/lib/detailRating";
 import ShareButton from "@/components/ui/ShareButton";
-import TrailerButton from "@/components/ui/TrailerButton";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import ErrorState from "@/components/ui/ErrorState";
 
@@ -33,21 +34,14 @@ interface MovieDetails {
   crew: CrewMember[];
 }
 
-interface WatchlistEntry {
-  id: string;
-  status: string;
-  platform?: string | null;
-  watchType?: string | null;
-  rating?: number | null;
-  review?: string | null;
-}
-
 interface MovieDetailModalProps {
   movieId: number | null;
   movieTitle: string;
   posterPath?: string | null;
   overview?: string;
   onClose: () => void;
+  /** Called after each saved change to my lists, so the page can refresh its marks. */
+  onChange?: () => void;
 }
 
 const EMPTY_PROVIDERS: { flatrate: TMDBWatchProvider[]; rent: TMDBWatchProvider[] } = { flatrate: [], rent: [] };
@@ -65,6 +59,7 @@ export default function MovieDetailModal({
   posterPath,
   overview,
   onClose,
+  onChange,
 }: MovieDetailModalProps) {
   const router = useRouter();
   const [currentId, setCurrentId] = useState<number | null>(movieId);
@@ -93,8 +88,8 @@ export default function MovieDetailModal({
   const currentRecs = recsData && recsData.id === currentId ? recsData : null;
   const recs = currentRecs?.recs ?? EMPTY_RECS;
   const recsLoading = currentId !== null && currentRecs === null;
-  const [watchlistEntries, setWatchlistEntries] = useState<Record<number, WatchlistEntry>>({});
-  const [showAddModal, setShowAddModal] = useState(false);
+  // My movie rows by movie id; null until loaded ("failed" if the lists couldn't load).
+  const [watchlistEntries, setWatchlistEntries] = useState<Record<number, CardEntry> | "failed" | null>(null);
 
   // Reset internal state when the outer prop opens a new modal. Adjusting state
   // during render (instead of in an effect) avoids rendering once with stale
@@ -106,25 +101,37 @@ export default function MovieDetailModal({
       setCurrentId(movieId);
       setCurrentTitle(movieTitle);
       setHistory([]);
+      setWatchlistEntries(null); // reload: my lists may have changed since the last open
     }
   }
 
   // Fetch full watchlist entries once per open (not per swap).
   const fetchWatchlistEntries = useCallback(() => {
-    Promise.all([
-      fetch("/api/watchlist?status=WANT_TO_WATCH").then((r) => r.json()).catch(() => ({ entries: [] })),
-      fetch("/api/watchlist?status=WATCHED").then((r) => r.json()).catch(() => ({ entries: [] })),
-      fetch("/api/watchlist?status=NOT_INTERESTED").then((r) => r.json()).catch(() => ({ entries: [] })),
-    ]).then(([want, watched, not]) => {
-      const entries: Record<number, WatchlistEntry> = {};
-      [...(want.entries || []), ...(watched.entries || []), ...(not.entries || [])].forEach((e: WatchlistEntry & { movieId?: unknown }) => {
-        if (typeof e.movieId === "number") {
-          entries[e.movieId] = { id: e.id, status: e.status, platform: e.platform, watchType: e.watchType, rating: e.rating, review: e.review };
-        }
-      });
+    loadMyEntries(["movie"]).then((all) => {
+      if (!all) {
+        setWatchlistEntries("failed");
+        return;
+      }
+      const entries: Record<number, CardEntry> = {};
+      for (const [key, e] of Object.entries(all)) entries[Number(key.slice("movie-".length))] = e;
       setWatchlistEntries(entries);
     });
   }, []);
+
+  // A saved change from the card: keep the map in step (for "More like this") and tell the page.
+  const handleSaved = useCallback(
+    (id: number, entry: CardEntry | null) => {
+      setWatchlistEntries((prev) => {
+        if (!prev || prev === "failed") return prev;
+        const next = { ...prev };
+        if (entry) next[id] = entry;
+        else delete next[id];
+        return next;
+      });
+      onChange?.();
+    },
+    [onChange]
+  );
 
   useEffect(() => {
     if (movieId === null) return;
@@ -196,7 +203,7 @@ export default function MovieDetailModal({
   // directly as a fallback (reading refs during render can show stale values).
   const displayPoster = details?.poster_path ?? (isRootMovie ? posterPath : null);
   const displayOverview = details?.overview ?? (isRootMovie ? overview : undefined);
-  const currentEntry = watchlistEntries[currentId];
+  const entries = watchlistEntries && watchlistEntries !== "failed" ? watchlistEntries : null;
 
   const handleSwapTo = (id: number, title: string) => {
     setHistory((prev) => [...prev, { id: currentId, title: currentTitle }]);
@@ -248,9 +255,16 @@ export default function MovieDetailModal({
               {currentTitle}
             </h2>
           </div>
+          <ShareButton
+            variant="icon"
+            url={`/movie/${currentId}`}
+            title={currentTitle}
+            text={displayOverview}
+            className="-my-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:text-text"
+          />
           <button
             onClick={onClose}
-            className="shrink-0 hover:opacity-70 transition-opacity"
+            className="-my-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control hover:opacity-70 transition-opacity"
             style={{ color: "var(--text-muted)" }}
             aria-label="Close"
           >
@@ -286,18 +300,27 @@ export default function MovieDetailModal({
 
           {!isLoading && !detailsFailed && (
             <>
-              {/* Actions */}
-              <div className="flex items-center gap-2 mb-4">
-                <button
-                  onClick={() => setShowAddModal(true)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium text-white transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: currentEntry ? "var(--border)" : "var(--accent)", color: currentEntry ? "var(--foreground)" : "white" }}
-                >
-                  {currentEntry ? "✓ On Your List" : "+ Add to Watchlist"}
-                </button>
-                <TrailerButton id={currentId} title={currentTitle} mediaType="movie" />
-                <ShareButton url={`/movie/${currentId}`} title={currentTitle} text={displayOverview} />
-              </div>
+              {/* Actions: trailer, rating, queue, note (shown once my lists have loaded) */}
+              {entries ? (
+                <CardActions
+                  key={currentId}
+                  kind="movie"
+                  titleId={currentId}
+                  title={currentTitle}
+                  initial={entries[currentId] ?? null}
+                  onSaved={(entry) => handleSaved(currentId, entry)}
+                  onClose={onClose}
+                />
+              ) : watchlistEntries === "failed" ? (
+                <p className="mb-4 text-sm text-muted">
+                  Couldn&apos;t load your lists.{" "}
+                  <button type="button" onClick={fetchWatchlistEntries} className="inline-flex h-11 items-center font-medium text-accent-text">
+                    Retry
+                  </button>
+                </p>
+              ) : (
+                <SkeletonBlock className="mb-4 h-12 w-full" />
+              )}
 
               {/* Poster + meta */}
               <div className="flex gap-5 items-start">
@@ -520,7 +543,7 @@ export default function MovieDetailModal({
                   ) : (
                     <div className="flex gap-3 overflow-x-auto py-1 pb-2">
                       {recs.map((rec) => {
-                        const onList = !!watchlistEntries[rec.id];
+                        const queued = !!entries?.[rec.id]?.inQueue;
                         return (
                           <button
                             key={rec.id}
@@ -542,13 +565,13 @@ export default function MovieDetailModal({
                                   className="object-cover w-full h-full group-hover:opacity-90 transition-opacity"
                                 />
                               )}
-                              {onList && (
+                              {queued && (
                                 <div
                                   className="absolute top-1 right-1 px-1.5 py-0.5 rounded text-white text-[10px] font-semibold leading-none"
                                   style={{ backgroundColor: "var(--accent)" }}
-                                  title="On your list"
+                                  title="In your queue"
                                 >
-                                  ✓ On list
+                                  ✓ Queued
                                 </div>
                               )}
                             </div>
@@ -574,14 +597,6 @@ export default function MovieDetailModal({
           )}
         </div>
       </div>
-      <AddMovieModal
-        isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        movieId={currentId}
-        movieTitle={currentTitle}
-        existingEntry={currentEntry}
-        onSuccess={() => { setShowAddModal(false); fetchWatchlistEntries(); }}
-      />
     </div>
   );
 }

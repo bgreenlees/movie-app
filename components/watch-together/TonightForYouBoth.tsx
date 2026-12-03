@@ -73,7 +73,7 @@ export default function TonightForYouBoth({
   onNotFound,
   hasEntry,
   hidden,
-  onAdd,
+  onChange,
   onTrailer,
   count = TONIGHT_COUNT,
 }: {
@@ -99,7 +99,8 @@ export default function TonightForYouBoth({
   hasEntry: (t: { id: number; mediaType: "movie" | "tv" }) => boolean;
   /** Keys (`movie-1`) I've since marked watched, watching or not interested: hidden and never redrawn */
   hidden: ReadonlySet<string>;
-  onAdd: (t: PairCardTitle) => void;
+  /** Called after a poster card saves a change to my lists. */
+  onChange: () => void;
   onTrailer: (t: PairCardTitle) => void;
   /** Picks to show: the page sizes this to fill complete grid rows (default 12) */
   count?: number;
@@ -304,7 +305,7 @@ export default function TonightForYouBoth({
                       item={item}
                       caption={p.reason}
                       hasEntry={p.onMyList || hasEntry(p)}
-                      onAdd={() => onAdd(item)}
+                      onChange={onChange}
                       onTrailer={() => onTrailer(item)}
                     />
                   </li>

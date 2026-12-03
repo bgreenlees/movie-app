@@ -7,11 +7,9 @@ import Image from "next/image";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
-import AddMovieModal from "@/components/movies/AddMovieModal";
 import TrailerModal from "@/components/movies/TrailerModal";
 import OnboardingModal from "@/components/movies/OnboardingModal";
 import { isOnList, seasonMeta, yearMeta, type SeasonBanner as TVSeasonBanner } from "@/lib/posterCard";
-import AddTVModal from "@/components/tv/AddTVModal";
 import ResultFilters, { type CoStar } from "@/components/ui/ResultFilters";
 import { applyResultFilters, genresInResults, intersectIds, type SortOption } from "@/lib/resultFilters";
 import type { TMDBMovie, TMDBTVShow } from "@/lib/tmdb";
@@ -110,14 +108,12 @@ function DiscoverPageInner() {
   const [showNudge, setShowNudge] = useState(false);
   const [nudgeDismissed, setNudgeDismissed] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [selectedMovie, setSelectedMovie] = useState<{ id: number; title: string } | null>(null);
   const [watchlistEntries, setWatchlistEntries] = useState<Record<number, WatchlistEntry>>({});
   const [trailerMovie, setTrailerMovie] = useState<{ id: number; title: string; mediaType: "movie" | "tv" } | null>(null);
 
   // TV state
   const [tvShows, setTVShows] = useState<TMDBTVShow[]>([]);
   const [tvPersonalized, setTVPersonalized] = useState(false);
-  const [selectedShow, setSelectedShow] = useState<{ id: number; name: string } | null>(null);
   const [tvEntries, setTVEntries] = useState<Record<number, TVEntry>>({});
   const [seasonBanners, setSeasonBanners] = useState<Record<number, TVSeasonBanner>>({});
 
@@ -605,7 +601,7 @@ function DiscoverPageInner() {
             overview={movie.overview}
             meta={yearMeta(movie.release_date, "movie")}
             onList={isOnList(existingEntry?.status)}
-            onAdd={() => setSelectedMovie({ id: movie.id, title: movie.title })}
+            onChange={fetchWatchlist}
             onTrailer={() => setTrailerMovie({ id: movie.id, title: movie.title, mediaType: "movie" })}
           />
         );
@@ -628,7 +624,7 @@ function DiscoverPageInner() {
             overview={show.overview}
             meta={banner ? seasonMeta(banner) : yearMeta(show.first_air_date, "tv")}
             onList={isOnList(existingEntry?.status)}
-            onAdd={() => setSelectedShow({ id: show.id, name: show.name })}
+            onChange={fetchTVEntries}
             onTrailer={() => setTrailerMovie({ id: show.id, title: show.name, mediaType: "tv" })}
           />
         );
@@ -925,27 +921,6 @@ function DiscoverPageInner() {
         />
       )}
 
-      {selectedMovie && (
-        <AddMovieModal
-          isOpen={!!selectedMovie}
-          onClose={() => setSelectedMovie(null)}
-          movieId={selectedMovie.id}
-          movieTitle={selectedMovie.title}
-          existingEntry={watchlistEntries[selectedMovie.id]}
-          onSuccess={() => { setSelectedMovie(null); fetchWatchlist(); }}
-        />
-      )}
-
-      {selectedShow && (
-        <AddTVModal
-          isOpen={!!selectedShow}
-          onClose={() => setSelectedShow(null)}
-          tvShowId={selectedShow.id}
-          tvShowName={selectedShow.name}
-          existingEntry={tvEntries[selectedShow.id]}
-          onSuccess={() => { setSelectedShow(null); fetchTVEntries(); }}
-        />
-      )}
     </div>
   );
 }

@@ -5,9 +5,10 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { TMDBWatchProvider, TMDBEpisode, TMDBSeason, TMDBNextEpisode, TMDBTVShow } from "@/lib/tmdb";
 import { canonicalProviderId } from "@/lib/providers";
-import AddTVModal from "./AddTVModal";
+import CardActions from "@/components/detail/CardActions";
+import { loadMyEntries } from "@/lib/myEntries";
+import type { CardEntry } from "@/lib/detailRating";
 import ShareButton from "@/components/ui/ShareButton";
-import TrailerButton from "@/components/ui/TrailerButton";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import ErrorState from "@/components/ui/ErrorState";
 
@@ -33,22 +34,14 @@ interface TVDetails {
   cast: CastMember[];
 }
 
-interface TVWatchlistEntry {
-  id: string;
-  status: string;
-  platform?: string | null;
-  rating?: number | null;
-  review?: string | null;
-  currentSeason?: number | null;
-  currentEpisode?: number | null;
-}
-
 interface TVShowDetailModalProps {
   tvId: number | null;
   tvName: string;
   posterPath?: string | null;
   overview?: string;
   onClose: () => void;
+  /** Called after each saved change to my lists, so the page can refresh its marks. */
+  onChange?: () => void;
 }
 
 function formatAirDate(dateStr: string | null) {
@@ -75,6 +68,7 @@ export default function TVShowDetailModal({
   posterPath,
   overview,
   onClose,
+  onChange,
 }: TVShowDetailModalProps) {
   const router = useRouter();
   const [currentId, setCurrentId] = useState<number | null>(tvId);
@@ -93,8 +87,8 @@ export default function TVShowDetailModal({
 
   const [recs, setRecs] = useState<TMDBTVShow[]>([]);
   const [recsLoading, setRecsLoading] = useState(false);
-  const [watchlistEntries, setWatchlistEntries] = useState<Record<number, TVWatchlistEntry>>({});
-  const [showAddModal, setShowAddModal] = useState(false);
+  // My TV rows by show id; null until loaded ("failed" if the list couldn't load).
+  const [watchlistEntries, setWatchlistEntries] = useState<Record<number, CardEntry> | "failed" | null>(null);
 
   // When the parent passes a different show, reset navigation to it. Adjusting state
   // during render (not in an effect) avoids a render with stale state
@@ -112,23 +106,36 @@ export default function TVShowDetailModal({
       setCurrentId(tvId);
       setCurrentName(tvName);
       setHistory([]);
+      setWatchlistEntries(null); // reload: my list may have changed since the last open
     }
   }
 
   const fetchWatchlistEntries = useCallback(() => {
-    fetch("/api/tv/watchlist")
-      .then((r) => r.json())
-      .then((d) => {
-        const entries: Record<number, TVWatchlistEntry> = {};
-        (d.entries || []).forEach((e: TVWatchlistEntry & { tvShowId?: unknown }) => {
-          if (typeof e.tvShowId === "number") {
-            entries[e.tvShowId] = { id: e.id, status: e.status, platform: e.platform, rating: e.rating, review: e.review, currentSeason: e.currentSeason, currentEpisode: e.currentEpisode };
-          }
-        });
-        setWatchlistEntries(entries);
-      })
-      .catch(() => {});
+    loadMyEntries(["tv"]).then((all) => {
+      if (!all) {
+        setWatchlistEntries("failed");
+        return;
+      }
+      const entries: Record<number, CardEntry> = {};
+      for (const [key, e] of Object.entries(all)) entries[Number(key.slice("tv-".length))] = e;
+      setWatchlistEntries(entries);
+    });
   }, []);
+
+  // A saved change from the card: keep the map in step (for "More like this") and tell the page.
+  const handleSaved = useCallback(
+    (id: number, entry: CardEntry | null) => {
+      setWatchlistEntries((prev) => {
+        if (!prev || prev === "failed") return prev;
+        const next = { ...prev };
+        if (entry) next[id] = entry;
+        else delete next[id];
+        return next;
+      });
+      onChange?.();
+    },
+    [onChange]
+  );
 
   useEffect(() => {
     if (tvId === null) return;
@@ -254,7 +261,7 @@ export default function TVShowDetailModal({
   const isRootShow = currentId === tvId;
   const displayPoster = details?.poster_path ?? (isRootShow ? posterPath : null);
   const displayOverview = details?.overview ?? (isRootShow ? overview : undefined);
-  const currentEntry = watchlistEntries[currentId];
+  const entries = watchlistEntries && watchlistEntries !== "failed" ? watchlistEntries : null;
   const mainSeasons = details?.seasons.filter((s) => s.season_number > 0) ?? [];
   const nextEp = details?.next_episode_to_air;
   const daysAway = nextEp ? daysUntil(nextEp.air_date) : null;
@@ -289,7 +296,19 @@ export default function TVShowDetailModal({
               {currentName}
             </h2>
           </div>
-          <button onClick={onClose} className="shrink-0 hover:opacity-70 transition-opacity" style={{ color: "var(--text-muted)" }} aria-label="Close">
+          <ShareButton
+            variant="icon"
+            url={`/tv/${currentId}`}
+            title={currentName}
+            text={displayOverview}
+            className="-my-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:text-text"
+          />
+          <button
+            onClick={onClose}
+            className="-my-2 -mr-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control hover:opacity-70 transition-opacity"
+            style={{ color: "var(--text-muted)" }}
+            aria-label="Close"
+          >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -323,18 +342,27 @@ export default function TVShowDetailModal({
 
           {!isLoading && !detailsFailed && (
             <>
-              {/* Actions */}
-              <div className="flex items-center gap-2 mb-4">
-                <button
-                  onClick={() => setShowAddModal(true)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: currentEntry ? "var(--border)" : "var(--accent)", color: currentEntry ? "var(--foreground)" : "white" }}
-                >
-                  {currentEntry ? "✓ On Your List" : "+ Add to Watchlist"}
-                </button>
-                <TrailerButton id={currentId} title={currentName} mediaType="tv" />
-                <ShareButton url={`/tv/${currentId}`} title={currentName} text={displayOverview} />
-              </div>
+              {/* Actions: trailer, rating, queue, note (shown once my list has loaded) */}
+              {entries ? (
+                <CardActions
+                  key={currentId}
+                  kind="tv"
+                  titleId={currentId}
+                  title={currentName}
+                  initial={entries[currentId] ?? null}
+                  onSaved={(entry) => handleSaved(currentId, entry)}
+                  onClose={onClose}
+                />
+              ) : watchlistEntries === "failed" ? (
+                <p className="mb-4 text-sm text-muted">
+                  Couldn&apos;t load your list.{" "}
+                  <button type="button" onClick={fetchWatchlistEntries} className="inline-flex h-11 items-center font-medium text-accent-text">
+                    Retry
+                  </button>
+                </p>
+              ) : (
+                <SkeletonBlock className="mb-4 h-12 w-full" />
+              )}
 
               {/* Poster + meta */}
               <div className="flex gap-5 items-start">
@@ -591,7 +619,7 @@ export default function TVShowDetailModal({
                   ) : (
                     <div className="flex gap-3 overflow-x-auto py-1 pb-2">
                       {recs.map((rec) => {
-                        const onList = !!watchlistEntries[rec.id];
+                        const queued = !!entries?.[rec.id]?.inQueue;
                         return (
                           <button
                             key={rec.id}
@@ -613,13 +641,13 @@ export default function TVShowDetailModal({
                                   className="object-cover w-full h-full group-hover:opacity-90 transition-opacity"
                                 />
                               )}
-                              {onList && (
+                              {queued && (
                                 <div
                                   className="absolute top-1 right-1 px-1.5 py-0.5 rounded text-white text-[10px] font-semibold leading-none"
                                   style={{ backgroundColor: "var(--accent)" }}
-                                  title="On your list"
+                                  title="In your queue"
                                 >
-                                  ✓ On list
+                                  ✓ Queued
                                 </div>
                               )}
                             </div>
@@ -645,14 +673,6 @@ export default function TVShowDetailModal({
           )}
         </div>
       </div>
-      <AddTVModal
-        isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        tvShowId={currentId}
-        tvShowName={currentName}
-        existingEntry={currentEntry}
-        onSuccess={() => { setShowAddModal(false); fetchWatchlistEntries(); }}
-      />
     </div>
   );
 }

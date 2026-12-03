@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { getPosterUrl } from "@/lib/tmdbImages";
 import { detailHref, type MediaType } from "@/lib/posterCard";
 import { ratingIcon, ratingLabel } from "../../lib/ratedList";
@@ -36,8 +36,17 @@ export interface PosterCardProps {
   rating?: number | null;
   /** Already on one of my lists: the action shows ✓ instead of +. */
   onList?: boolean;
-  /** The one action: opens the Add / Update sheet. */
-  onAdd: () => void;
+  /**
+   * Old "+" menu. Leave it out and the + opens the poster card (rate, queue, note), as the
+   * design says (#184 option D). Pages still passing it keep their old menu until they move.
+   */
+  onAdd?: () => void;
+  /**
+   * Called after the card changed my lists, so the page can refresh its marks: when the card
+   * closes (some pages drop listed titles, which would unmount an open card), or straight away
+   * for a change saved after it closed (a toast's Undo).
+   */
+  onChange?: () => void;
   /** Shows the play button (bottom left) and opens the trailer. Omit when there is none. */
   onTrailer?: () => void;
   /** Extra lines under the caption (e.g. a "why" line, next episode). */
@@ -56,10 +65,32 @@ export default function PosterCard({
   rating,
   onList = false,
   onAdd,
+  onChange,
   onTrailer,
   children,
 }: PosterCardProps) {
   const [detailOpen, setDetailOpen] = useState(false);
+  const openRef = useRef(false);
+  const changed = useRef(false);
+
+  function openDetail() {
+    openRef.current = true;
+    setDetailOpen(true);
+  }
+
+  function closeDetail() {
+    openRef.current = false;
+    setDetailOpen(false);
+    if (changed.current) {
+      changed.current = false;
+      onChange?.();
+    }
+  }
+
+  function handleChange() {
+    if (openRef.current) changed.current = true;
+    else onChange?.();
+  }
   const posterUrl = getPosterUrl(posterPath);
   const pct = progress == null ? null : Math.round(progress * 100);
 
@@ -67,7 +98,7 @@ export default function PosterCard({
   function onPosterClick(e: MouseEvent) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
-    setDetailOpen(true);
+    openDetail();
   }
 
   return (
@@ -131,7 +162,7 @@ export default function PosterCard({
 
         <button
           type="button"
-          onClick={onAdd}
+          onClick={onAdd ?? openDetail}
           aria-label={onList ? `On your list: ${title}. Update` : `Add ${title} to a list`}
           className={`${POSTER_CONTROL} bottom-2 right-2 ${onList ? CONTROL_PURPLE : CONTROL_WHITE}`}
         >
@@ -171,7 +202,8 @@ export default function PosterCard({
           movieTitle={title}
           posterPath={posterPath}
           overview={overview}
-          onClose={() => setDetailOpen(false)}
+          onClose={closeDetail}
+          onChange={handleChange}
         />
       ) : (
         <TVShowDetailModal
@@ -179,7 +211,8 @@ export default function PosterCard({
           tvName={title}
           posterPath={posterPath}
           overview={overview}
-          onClose={() => setDetailOpen(false)}
+          onClose={closeDetail}
+          onChange={handleChange}
         />
       )}
     </article>

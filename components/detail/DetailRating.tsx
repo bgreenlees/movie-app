@@ -14,10 +14,12 @@ interface DetailRatingProps {
   rating: number | null | undefined;
   /** Saves the new rating (0 clears). Should reject if saving fails. */
   onRate: (rating: number) => Promise<void>;
+  /** Tighter group for the poster card's one-row layout (#184 option D). */
+  compact?: boolean;
 }
 
 /** Thumb rating for the detail hero: same 1–3 scale as the poster cards. */
-export default function DetailRating({ title, rating, onRate }: DetailRatingProps) {
+export default function DetailRating({ title, rating, onRate, compact = false }: DetailRatingProps) {
   const current = normalizeRating(rating);
 
   async function pick(value: number) {
@@ -29,7 +31,7 @@ export default function DetailRating({ title, rating, onRate }: DetailRatingProp
   }
 
   return (
-    <div role="group" aria-label={`Your rating for ${title}`} className="inline-flex h-12 items-center gap-1 rounded-control border border-border bg-surface-2 px-1">
+    <div role="group" aria-label={`Your rating for ${title}`} className={`inline-flex h-12 items-center ${compact ? "shrink-0 gap-0" : "gap-1"} rounded-control border border-border bg-surface-2 px-1`}>
       {OPTIONS.map((o) => {
         const selected = current === o.value;
         return (
