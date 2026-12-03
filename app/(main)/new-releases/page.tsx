@@ -124,8 +124,8 @@ function ScrollRow({
 async function loadWatchlistEntries(): Promise<Record<number, WatchlistEntry> | null> {
   try {
     const [wantRes, watchedRes] = await Promise.all([
-      fetch("/api/watchlist?status=WANT_TO_WATCH"),
-      fetch("/api/watchlist?status=WATCHED"),
+      fetch("/api/watchlist?list=queue"),
+      fetch("/api/watchlist?list=rated"),
     ]);
     if (wantRes.ok && watchedRes.ok) {
       const [wantData, watchedData] = await Promise.all([wantRes.json(), watchedRes.json()]);
