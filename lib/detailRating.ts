@@ -1,4 +1,4 @@
-// Pure helpers for rating and queueing a title from its poster card or detail page
+// Pure helpers for rating a title and adding it to the watchlist from its poster card or detail page
 // ("Rate it or queue it", docs/specs/rate-or-queue.md §3, §7). Thumb ratings are 1–3, 0 clears.
 // The rating and the queue are independent: a rating never touches the queue, and the queue
 // never touches the rating. The server applies the rules (lib/entryState.ts); these only build
@@ -159,7 +159,39 @@ export function offerUnqueue(before: CardEntry | null, rating: number): boolean 
 
 /** The toast after taking a title off the queue deleted its row. */
 export function removedMessage(before: CardEntry | null): string {
-  return cleanNote(before?.review) ? "Removed from your queue, with your note" : "Removed from your queue";
+  return cleanNote(before?.review) ? "Removed from your watchlist, with your note" : "Removed from your watchlist";
+}
+
+const BLANK: CardEntry = {
+  id: "",
+  rating: null,
+  inQueue: false,
+  seen: false,
+  notForMe: false,
+  watching: false,
+  review: null,
+};
+
+/**
+ * What a rating tap shows straight away (the server applies the same rules). A rating marks the
+ * title seen and clears "not for me"; it never adds the title to the watchlist or takes it off.
+ * Clearing a rating keeps the row as it is otherwise.
+ */
+export function optimisticRate(entry: CardEntry | null, rating: number): CardEntry | null {
+  const r = normalizeRating(rating);
+  if (r) return { ...(entry ?? BLANK), rating: r, seen: true, notForMe: false };
+  return entry ? { ...entry, rating: null } : null;
+}
+
+/**
+ * What a watchlist tap shows straight away. On: queued, not "not for me". Off: unqueued (and no
+ * longer watching); a row with nothing left (not seen, not hidden) disappears. Never touches the rating.
+ */
+export function optimisticQueue(entry: CardEntry | null, on: boolean): CardEntry | null {
+  if (on) return { ...(entry ?? BLANK), inQueue: true, notForMe: false };
+  if (!entry) return null;
+  const next = { ...entry, inQueue: false, watching: false };
+  return next.seen || next.notForMe ? next : null;
 }
 
 /**
