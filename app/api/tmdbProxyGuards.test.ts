@@ -132,7 +132,7 @@ describe("public TMDB proxies", () => {
 // own data too), so they are covered by their own tests rather than this table.
 const OWN_AUTH = new Set([
   "decide", "mood-picks", "movies/recommended", "tv/recommended", "tv/watchlist",
-  "watchlist", "watch-together/[userId]", "onboarding",
+  "watchlist", "watch-together/[userId]", "onboarding", "rate/queue",
 ]);
 
 function routeFiles(dir: string, base = dir): string[] {

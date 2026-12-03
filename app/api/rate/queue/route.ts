@@ -44,12 +44,12 @@ export async function GET(req: NextRequest) {
     const [movies, shows, skips] = await Promise.all([
       prisma.watchlistEntry.findMany({
         where: { userId },
-        select: { status: true, rating: true, watchedAt: true, addedAt: true, movie: true },
+        select: { id: true, status: true, rating: true, watchedAt: true, addedAt: true, movie: true },
         orderBy: [{ addedAt: "desc" }, { id: "asc" }],
       }),
       prisma.tVWatchlistEntry.findMany({
         where: { userId },
-        select: { status: true, rating: true, addedAt: true, tvShow: true },
+        select: { id: true, status: true, rating: true, addedAt: true, tvShow: true },
         orderBy: [{ addedAt: "desc" }, { id: "asc" }],
       }),
       prisma.rateSkip.findMany({ where: { userId }, select: { mediaType: true, tmdbId: true } }),
@@ -58,7 +58,8 @@ export async function GET(req: NextRequest) {
     const excluded = new Set<string>();
     for (const m of movies) excluded.add(titleKey("movie", m.movie.id));
     for (const s of shows) excluded.add(titleKey("tv", s.tvShow.id));
-    for (const s of skips) excluded.add(titleKey(s.mediaType === "MOVIE" ? "movie" : "tv", s.tmdbId));
+    const skipped = new Set(skips.map((s) => titleKey(s.mediaType === "MOVIE" ? "movie" : "tv", s.tmdbId)));
+    for (const key of skipped) excluded.add(key);
 
     const ownItems: Array<{ at: number; item: RateItem }> = [];
     for (const m of movies) {
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
         item: {
           mediaType: "movie",
           id: m.movie.id,
+          entryId: m.id,
           title: m.movie.title,
           posterPath: m.movie.posterPath,
           year: yearOf(m.movie.releaseDate),
@@ -83,6 +85,7 @@ export async function GET(req: NextRequest) {
         item: {
           mediaType: "tv",
           id: s.tvShow.id,
+          entryId: s.id,
           title: s.tvShow.name,
           posterPath: s.tvShow.posterPath,
           year: yearOf(s.tvShow.firstAirDate),
@@ -108,7 +111,10 @@ export async function GET(req: NextRequest) {
 
     const page = await buildRatePage(
       {
-        own: ownItems.slice(0, OWN_CAP).map((o) => o.item),
+        own: ownItems
+          .map((o) => o.item)
+          .filter((i) => !skipped.has(titleKey(i.mediaType, i.id)))
+          .slice(0, OWN_CAP),
         seeds: seeds.slice(0, SEED_CAP),
         excluded,
       },

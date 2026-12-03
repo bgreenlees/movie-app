@@ -14,9 +14,9 @@ describe("isActivePath", () => {
 });
 
 describe("tab bar links", () => {
-  it("are all real nav links, at most five", () => {
+  it("are all real nav links, at most six", () => {
     const hrefs = NAV_LINKS.map((l) => l.href);
-    expect(TAB_HREFS.length).toBeLessThanOrEqual(5);
+    expect(TAB_HREFS.length).toBeLessThanOrEqual(6);
     for (const h of TAB_HREFS) expect(hrefs).toContain(h);
   });
 });

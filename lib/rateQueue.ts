@@ -25,6 +25,8 @@ export interface RateItem {
   posterPath: string | null;
   year: number | null;
   overview: string;
+  /** Set on the person's own seen-not-rated titles: the list row to update instead of creating one. */
+  entryId?: string;
   /** Why it's here: "Seen, not rated", "Because you loved Heat", "Popular". */
   reason: string;
 }
