@@ -105,9 +105,17 @@ Agent time is the factory's main cost, and usage credits can run out mid-task (i
 - Keep it small: smoke tests check "does it work end to end". Logic edge cases belong in Vitest.
 - Branch protection currently requires only `ci`. The owner should also mark `e2e` as a required check (Settings → Branches), or the gate is advisory.
 
+## Worker Stop hook
+Workers kept stopping right after `/security-review` without opening a PR (#150, #181, #186, #217). A written rule wasn't enough, so `.claude/settings.json` registers a `Stop` hook, `scripts/factory/worker-stop-hook.sh`.
+- **Scope:** it acts only in a worktree named `worker-<issue>` (what `dispatch.sh` creates) on a branch other than `main`. The coordinator, reviewers, verifiers, designers, planners, researchers and leads never match, so they are untouched.
+- **What it does:** if `gh pr list --head <branch> --state all` finds no PR, the stop is blocked and the agent is told to commit, rebase, run the checks and `gh pr create`.
+- **Loop guard:** after 3 blocks (`MAX_BLOCKS`) the agent may stop. A worker that is genuinely blocked writes the marker file named in the block message and stops, so it can still escalate. The hook fails open if `gh` or `jq` is missing or `gh` errors.
+- **Test:** `scripts/factory/worker-stop-hook.test.sh` runs the hook against a fake `gh` (no PR blocks, PR allows, other roles untouched, cap, marker).
+- Workers no longer run `/security-review`; the Reviewer's security pass covers it.
+
 ## Security layers
 1. **Automated** (GitHub): secret scanning + push protection, Dependabot alerts + security updates, CodeQL, and the `ci` check required by branch protection (enforced for admins).
-2. **Every PR**: the Reviewer's security checklist, plus `/security-review` when a PR touches auth, API routes, Prisma or env handling.
+2. **Every PR**: the Reviewer's security checklist, plus `/security-review` (run by the Reviewer, not the worker) when a PR touches auth, API routes, Prisma or env handling.
 3. **Periodic**: a Researcher-run security audit of the whole app, and again before major launches (e.g. the iOS app).
 
 ## Sources this is adapted from

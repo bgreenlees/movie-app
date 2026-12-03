@@ -118,8 +118,8 @@ BRIEF="$BRIEF_DIR/$NAME.md"
   case $ROLE in
     worker)
       echo "- Fresh branch off \`main\`. Stay inside the issue's files; other agents are working in parallel."
-      echo "- \`npx tsc --noEmit\`, \`npm run lint\` and \`npm test\` must pass. For auth, API or data-access changes, run \`/security-review\` on your diff and summarise it in the PR. The review is a middle step, not your final answer: after it, carry on and push, open the PR and wait for CI."
-      echo "- **The last step is always \`gh pr create\`** (a skill run such as \`/security-review\` or a green local check is never the end). Open a **ready** (not draft) PR whose body contains \`Closes #$ISSUE\`, explains *why*, and has a \"how to verify\" section. Wait for \`gh pr checks --watch\` to go green. **Do not merge.** Finish by printing the PR URL." ;;
+      echo "- \`npx tsc --noEmit\`, \`npm run lint\` and \`npm test\` must pass. The Reviewer runs the security review, so do not run \`/security-review\` yourself."
+      echo "- **The last step is always \`gh pr create\`** (a green local check is never the end; a Stop hook refuses to let you finish on a branch with no PR). Open a **ready** (not draft) PR whose body contains \`Closes #$ISSUE\`, explains *why*, and has a \"how to verify\" section. Wait for \`gh pr checks --watch\` to go green. **Do not merge.** Finish by printing the PR URL." ;;
     designer)
       echo "- Design only, never app code: write under \`docs/design/$ISSUE-<slug>/\`. Start from real screenshots of today's screens (390px and 1280px, Playwright), keep the existing design system, change only what the issue asks. Open a **ready** docs-only PR (body contains \`Refs #$ISSUE\`). Wait for CI. Do not merge. Do not create issues: propose them in the PR body." ;;
     planner|researcher)
