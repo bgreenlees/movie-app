@@ -20,15 +20,16 @@ export default function PairCard({
   item,
   caption,
   hasEntry,
-  onAdd,
+  onChange,
   onTrailer,
 }: {
   item: PairCardTitle;
   /** One "why" line, e.g. "On both your lists" */
   caption?: string;
-  /** Already on one of my lists: the action shows ✓ and opens Update */
+  /** Already on one of my lists: the action shows ✓ */
   hasEntry: boolean;
-  onAdd: () => void;
+  /** Called after the poster card saves a change to my lists. */
+  onChange: () => void;
   onTrailer: () => void;
 }) {
   return (
@@ -40,7 +41,7 @@ export default function PairCard({
       overview={item.overview}
       meta={yearMeta(item.date, item.mediaType)}
       onList={hasEntry}
-      onAdd={onAdd}
+      onChange={onChange}
       onTrailer={onTrailer}
     >
       {caption && (

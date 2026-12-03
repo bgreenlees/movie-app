@@ -8,11 +8,9 @@ import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
 import toast from "react-hot-toast";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
-import AddMovieModal from "@/components/movies/AddMovieModal";
 import TrailerModal from "@/components/movies/TrailerModal";
 import MoodControls, { MediaControl } from "@/components/mood/MoodControls";
 import { isOnList, yearMeta } from "@/lib/posterCard";
-import AddTVModal from "@/components/tv/AddTVModal";
 import { DecideEntry } from "@/components/decide/DecideEntry";
 import TonightForYouBoth, { type TonightMeta } from "@/components/watch-together/TonightForYouBoth";
 import WatchWithPicker from "@/components/watch-together/WatchWithPicker";
@@ -164,8 +162,6 @@ function WhatToWatch() {
   const [attempt, setAttempt] = useState(0);
   // The query whose load failed, so the page shows an error instead of "Loading…"
   const [failed, setFailed] = useState<string | null>(null);
-  const [selectedMovie, setSelectedMovie] = useState<Selected | null>(null);
-  const [selectedShow, setSelectedShow] = useState<Selected | null>(null);
   const [trailer, setTrailer] = useState<(Selected & { mediaType: "movie" | "tv" }) | null>(null);
 
   useEffect(() => {
@@ -246,7 +242,7 @@ function WhatToWatch() {
     else if (data) setPicks(pick(data, selection, pickCount, picks));
   };
 
-  // After adding/updating, refresh watchlist info but keep the cards on screen
+  // After a poster card saves a change, refresh watchlist info but keep the cards on screen
   const refreshEntries = () => {
     if (pair) loadEntries();
     else setReload((n) => n + 1);
@@ -254,9 +250,6 @@ function WhatToWatch() {
 
   const watchlistEntry = (p: { id: number; mediaType: "movie" | "tv" }) =>
     pair ? myEntries[candidateKey(p)] : data?.watchlist[candidateKey(p)];
-
-  const addPair = (t: { id: number; title: string; mediaType: "movie" | "tv" }) =>
-    (t.mediaType === "movie" ? setSelectedMovie : setSelectedShow)({ id: t.id, title: t.title });
 
   const friendName = friend?.name ?? null;
 
@@ -341,7 +334,7 @@ function WhatToWatch() {
           onNotFound={() => setWith(null)}
           hasEntry={(t) => !!watchlistEntry(t)}
           hidden={hidden}
-          onAdd={addPair}
+          onChange={refreshEntries}
           onTrailer={(t) => setTrailer({ id: t.id, title: t.title, mediaType: t.mediaType })}
         />
         <WatchTogetherShelves
@@ -350,7 +343,7 @@ function WhatToWatch() {
           partnerName={friend.name}
           media={selection.media}
           hasEntry={(t) => !!myEntries[candidateKey(t)]}
-          onAdd={addPair}
+          onChange={refreshEntries}
           onTrailer={(t) => setTrailer({ id: t.id, title: t.title, mediaType: t.mediaType })}
         />
         </>
@@ -382,7 +375,7 @@ function WhatToWatch() {
                 overview={p.overview}
                 meta={yearMeta(p.date, p.mediaType)}
                 onList={p.onWatchlist || isOnList(watchlistEntry(p)?.status)}
-                onAdd={() => (p.mediaType === "movie" ? setSelectedMovie : setSelectedShow)(selected)}
+                onChange={refreshEntries}
                 onTrailer={() => setTrailer({ ...selected, mediaType: p.mediaType })}
               />
             );
@@ -401,34 +394,6 @@ function WhatToWatch() {
         mediaType={trailer?.mediaType}
         onClose={() => setTrailer(null)}
       />
-
-      {selectedMovie && (
-        <AddMovieModal
-          isOpen={!!selectedMovie}
-          onClose={() => setSelectedMovie(null)}
-          movieId={selectedMovie.id}
-          movieTitle={selectedMovie.title}
-          existingEntry={watchlistEntry({ id: selectedMovie.id, mediaType: "movie" })}
-          onSuccess={() => {
-            setSelectedMovie(null);
-            refreshEntries();
-          }}
-        />
-      )}
-
-      {selectedShow && (
-        <AddTVModal
-          isOpen={!!selectedShow}
-          onClose={() => setSelectedShow(null)}
-          tvShowId={selectedShow.id}
-          tvShowName={selectedShow.title}
-          existingEntry={watchlistEntry({ id: selectedShow.id, mediaType: "tv" })}
-          onSuccess={() => {
-            setSelectedShow(null);
-            refreshEntries();
-          }}
-        />
-      )}
     </div>
   );
 }

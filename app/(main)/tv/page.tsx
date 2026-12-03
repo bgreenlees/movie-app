@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
 import { isOnList, seasonMeta, yearMeta, type SeasonBanner as TVSeasonBanner } from "@/lib/posterCard";
 import TrailerModal from "@/components/movies/TrailerModal";
-import AddTVModal from "@/components/tv/AddTVModal";
 import type { TMDBTVShow } from "@/lib/tmdb";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
@@ -55,7 +54,6 @@ function TVDiscoverInner() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [selectedShow, setSelectedShow] = useState<{ id: number; name: string } | null>(null);
   const [trailer, setTrailer] = useState<{ id: number; title: string } | null>(null);
   const [tvEntries, setTVEntries] = useState<Record<number, TVEntry>>({});
   const [seasonBanners, setSeasonBanners] = useState<Record<number, TVSeasonBanner>>({});
@@ -198,7 +196,7 @@ function TVDiscoverInner() {
                 overview={show.overview}
                 meta={banner ? seasonMeta(banner) : yearMeta(show.first_air_date, "tv")}
                 onList={isOnList(existingEntry?.status)}
-                onAdd={() => setSelectedShow({ id: show.id, name: show.name })}
+                onChange={fetchTVEntries}
                 onTrailer={() => setTrailer({ id: show.id, title: show.name })}
               />
             );
@@ -220,20 +218,6 @@ function TVDiscoverInner() {
         mediaType="tv"
         onClose={() => setTrailer(null)}
       />
-
-      {selectedShow && (
-        <AddTVModal
-          isOpen={!!selectedShow}
-          onClose={() => setSelectedShow(null)}
-          tvShowId={selectedShow.id}
-          tvShowName={selectedShow.name}
-          existingEntry={tvEntries[selectedShow.id]}
-          onSuccess={() => {
-            setSelectedShow(null);
-            fetchTVEntries();
-          }}
-        />
-      )}
     </div>
   );
 }

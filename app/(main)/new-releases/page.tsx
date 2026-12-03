@@ -4,9 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import PosterCard from "@/components/ui/PosterCard";
 import { isOnList, yearMeta } from "@/lib/posterCard";
-import AddMovieModal from "@/components/movies/AddMovieModal";
 import TrailerModal from "@/components/movies/TrailerModal";
-import AddTVModal from "@/components/tv/AddTVModal";
 import { SkeletonBlock, PosterSkeleton } from "@/components/ui/Skeleton";
 import ErrorState from "@/components/ui/ErrorState";
 import type { NewsItem, ServiceRow } from "@/app/api/movies/news/route";
@@ -59,8 +57,8 @@ function ScrollRow({
   filter,
   watchlistEntries,
   tvEntries,
-  onAddMovie,
-  onAddTV,
+  onMovieChange,
+  onTVChange,
   onTrailer,
 }: {
   title: string;
@@ -69,8 +67,9 @@ function ScrollRow({
   filter: MediaFilter;
   watchlistEntries: Record<number, WatchlistEntry>;
   tvEntries: Record<number, TVEntry>;
-  onAddMovie: (movie: Selected) => void;
-  onAddTV: (show: Selected) => void;
+  /** Refreshes my marks after a poster card saves a change. */
+  onMovieChange: () => void;
+  onTVChange: () => void;
   onTrailer: (title: TrailerTarget) => void;
 }) {
   const visible =
@@ -111,7 +110,7 @@ function ScrollRow({
                 overview={item.overview}
                 meta={yearMeta(item.date, item.mediaType)}
                 onList={isOnList(existing?.status)}
-                onAdd={() => (item.mediaType === "movie" ? onAddMovie : onAddTV)(selected)}
+                onChange={item.mediaType === "movie" ? onMovieChange : onTVChange}
                 onTrailer={() => onTrailer({ ...selected, mediaType: item.mediaType })}
               />
             </div>
@@ -169,8 +168,6 @@ export default function NewsPage() {
   const [filter, setFilter] = useState<MediaFilter>("both");
   const [watchlistEntries, setWatchlistEntries] = useState<Record<number, WatchlistEntry>>({});
   const [tvEntries, setTVEntries] = useState<Record<number, TVEntry>>({});
-  const [selectedMovie, setSelectedMovie] = useState<Selected | null>(null);
-  const [selectedShow, setSelectedShow] = useState<Selected | null>(null);
   const [trailerMovie, setTrailerMovie] = useState<TrailerTarget | null>(null);
 
   // Refresh after a mutation (called from event handlers).
@@ -273,8 +270,8 @@ export default function NewsPage() {
     filter,
     watchlistEntries,
     tvEntries,
-    onAddMovie: setSelectedMovie,
-    onAddTV: setSelectedShow,
+    onMovieChange: fetchWatchlist,
+    onTVChange: fetchTVEntries,
     onTrailer: setTrailerMovie,
   };
 
@@ -344,34 +341,6 @@ export default function NewsPage() {
         mediaType={trailerMovie?.mediaType}
         onClose={() => setTrailerMovie(null)}
       />
-
-      {selectedMovie && (
-        <AddMovieModal
-          isOpen={!!selectedMovie}
-          onClose={() => setSelectedMovie(null)}
-          movieId={selectedMovie.id}
-          movieTitle={selectedMovie.title}
-          existingEntry={watchlistEntries[selectedMovie.id]}
-          onSuccess={() => {
-            setSelectedMovie(null);
-            fetchWatchlist();
-          }}
-        />
-      )}
-
-      {selectedShow && (
-        <AddTVModal
-          isOpen={!!selectedShow}
-          onClose={() => setSelectedShow(null)}
-          tvShowId={selectedShow.id}
-          tvShowName={selectedShow.title}
-          existingEntry={tvEntries[selectedShow.id]}
-          onSuccess={() => {
-            setSelectedShow(null);
-            fetchTVEntries();
-          }}
-        />
-      )}
     </div>
   );
 }
