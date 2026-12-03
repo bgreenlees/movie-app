@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
-import { statusChip, yearMeta } from "@/lib/posterCard";
+import { yearMeta } from "@/lib/posterCard";
+import { rewatchChip } from "@/lib/ratedList";
+import RatedTab, { RateItButton } from "@/components/lists/RatedTab";
 import AddMovieModal from "@/components/movies/AddMovieModal";
 import TrailerModal from "@/components/movies/TrailerModal";
 import Skeleton from "@/components/ui/Skeleton";
@@ -10,12 +12,14 @@ import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
 import toast from "react-hot-toast";
 
-type Tab = "want" | "watched";
+type Tab = "queue" | "rated";
 
 interface WatchlistEntry {
   id: string;
   movieId: number;
   status: string;
+  inQueue: boolean;
+  seen: boolean;
   addedAt: string;
   platform?: string | null;
   watchType?: string | null;
@@ -33,8 +37,7 @@ interface WatchlistEntry {
 // Returns null (after toasting) when the request fails.
 async function loadEntries(tab: Tab): Promise<WatchlistEntry[] | null> {
   try {
-    const status = tab === "want" ? "WANT_TO_WATCH" : "WATCHED";
-    const response = await fetch(`/api/watchlist?status=${status}`);
+    const response = await fetch(`/api/watchlist?list=${tab}`);
     if (!response.ok) throw new Error("Failed to fetch");
     const data = await response.json();
     return data.entries || [];
@@ -46,7 +49,7 @@ async function loadEntries(tab: Tab): Promise<WatchlistEntry[] | null> {
 }
 
 export default function MyMoviesPage() {
-  const [activeTab, setActiveTab] = useState<Tab>("want");
+  const [activeTab, setActiveTab] = useState<Tab>("queue");
   const [entries, setEntries] = useState<WatchlistEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -90,18 +93,25 @@ export default function MyMoviesPage() {
     };
   }, [activeTab]);
 
-  const empty =
-    activeTab === "want"
-      ? {
-          title: "Your watchlist is empty",
-          body: "Find something to watch and add it here.",
-          action: { label: "Browse Discover", href: "/search" },
-        }
-      : {
-          title: "Nothing watched yet",
-          body: "Movies you mark as watched show up here, with your ratings.",
-          action: { label: "Browse Discover", href: "/search" },
-        };
+  const renderCard = (entry: WatchlistEntry, unrated = false) => (
+    <PosterCard
+      key={entry.id}
+      id={entry.movie.id}
+      mediaType="movie"
+      title={entry.movie.title}
+      posterPath={entry.movie.posterPath}
+      overview={entry.movie.overview ?? undefined}
+      meta={yearMeta(entry.movie.releaseDate, "movie")}
+      // Queue tab: a queued title you've rated is a rewatch. The tab already says the rest.
+      statusChip={activeTab === "queue" ? rewatchChip(entry.rating) : null}
+      rating={entry.rating}
+      onList={entry.inQueue}
+      onAdd={() => setSelectedEntry(entry)}
+      onTrailer={() => setTrailerMovie({ id: entry.movie.id, title: entry.movie.title })}
+    >
+      {unrated && <RateItButton title={entry.movie.title} onClick={() => setSelectedEntry(entry)} />}
+    </PosterCard>
+  );
 
   return (
     <div className="max-w-7xl mx-auto p-6">
@@ -114,7 +124,7 @@ export default function MyMoviesPage() {
         className="flex gap-1 mb-6 p-1 rounded-lg w-fit"
         style={{ backgroundColor: "var(--border)" }}
       >
-        {(["want", "watched"] as Tab[]).map((tab) => (
+        {(["queue", "rated"] as Tab[]).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -125,7 +135,7 @@ export default function MyMoviesPage() {
               boxShadow: activeTab === tab ? "0 1px 3px rgba(0,0,0,0.1)" : "none",
             }}
           >
-            {tab === "want" ? "Want to Watch" : "Watched"}
+            {tab === "queue" ? "Queue" : "Rated"}
           </button>
         ))}
       </div>
@@ -137,26 +147,17 @@ export default function MyMoviesPage() {
           title="Couldn't load your movies"
           onRetry={() => fetchEntries(activeTab)}
         />
+      ) : activeTab === "rated" ? (
+        <RatedTab entries={entries} noun="movies" icon="👍" renderCard={renderCard} />
       ) : entries.length === 0 ? (
-        <EmptyState icon="🎬" {...empty} />
+        <EmptyState
+          icon="🎬"
+          title="Nothing queued"
+          body="Add titles with + Queue on any poster card."
+          action={{ label: "Browse Discover", href: "/search" }}
+        />
       ) : (
-        <div className={POSTER_GRID}>
-          {entries.map((entry) => (
-            <PosterCard
-              key={entry.id}
-              id={entry.movie.id}
-              mediaType="movie"
-              title={entry.movie.title}
-              posterPath={entry.movie.posterPath}
-              overview={entry.movie.overview ?? undefined}
-              meta={yearMeta(entry.movie.releaseDate, "movie")}
-              statusChip={statusChip(entry.status, entry.rating)}
-              onList
-              onAdd={() => setSelectedEntry(entry)}
-              onTrailer={() => setTrailerMovie({ id: entry.movie.id, title: entry.movie.title })}
-            />
-          ))}
-        </div>
+        <div className={POSTER_GRID}>{entries.map((entry) => renderCard(entry))}</div>
       )}
 
       <TrailerModal
