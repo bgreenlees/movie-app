@@ -12,19 +12,19 @@ Issue #237, revised after the owner's feedback on PR #238. Builds on #218 (`docs
 - "Add a note" and "Not for me" stay in the card.
 - The corner rating badge goes.
 
-**Still open:** where the **Trailer** button goes (four options, §4), and how you get to a title's info (§4a).
+**Still open:** where the **Trailer** button goes (§4: 1a, 1b, compact 4 or 4). Options 2 (corner chip) and 3 (title line) were ruled out last round: the chip clashed with the Rewatch chip, and option 3 clashed with the title link.
 
 The images are real screenshots of the local app (dev login, Playwright) at 390×844, 360×780 and 1280×900. The "after" images restyle the live Discover page in the browser with the app's tokens, the two proposed colour tokens, and the icon set below. **The yellow tags are notes. Don't build them.**
 
 | | Image |
 |---|---|
 | Today | `01-before-grid-{390,360,1280}`, `02-before-card-*`, `03-before-detail-*` |
-| Trailer 1: band across the bottom of the poster | `20-trailer-1-band-{390,360,1280}` |
-| Trailer 2: chip in the top corner | `21-trailer-2-chip-{390,360,1280}` |
-| Trailer 3: on the title/year line | `22-trailer-3-title-line-{390,360,1280}` |
-| Trailer 4: second row of the strip (**recommended**) | `23-trailer-4-strip-row-{390,360,1280}`, light `23-…-{390,1280}-light` |
-| Card (option 4) | `30-card-{390,1280}`, light `30-card-390-light` |
-| Detail page (option 4) | `31-detail-{390,1280}`, light `31-detail-390-light` |
+| 1a: translucent dark band on the poster (**recommended**) | `20-trailer-1a-scrim-{390,360,1280}`, light `20-…-{390,1280}-light` |
+| 1b: translucent purple band on the poster | `21-trailer-1b-purple-{390,360,1280}` |
+| 4 compact: short second row of the strip | `22-trailer-4c-compact-row-{390,360,1280}` |
+| 4: full second row of the strip (last round's pick) | `23-trailer-4-full-row-{390,360,1280}` |
+| Card (the same for every trailer option) | `30-card-{390,1280}`, light `30-card-390-light` |
+| Detail page (the same for every trailer option) | `31-detail-{390,1280}`, light `31-detail-390-light` |
 
 The first row of each 1280 shot shows every state, left to right: **resting · loved · on watchlist · liked + on watchlist · didn't like · keyboard focus (on 👍) · pressed (on ♥)**. The phone shots show the first four.
 
@@ -90,29 +90,50 @@ Add both tokens to `app/globals.css` in all three places: the `@theme` block, `[
 
 ## 4. Where the Trailer goes (owner to choose)
 
-All four keep the word **"Trailer"** next to the ▶, so it can't be read as "play the film".
+All options keep the word **"Trailer"** next to the ▶. Heights are measured on the mocks, per card, against today's card at the same column width (poster + caption only; 309.5px at 390).
 
 ```
-1 band on poster       2 corner chip          3 title line           4 second strip row
-[  poster       ]      [  poster [▷Trailer]]  [  poster       ]      [  poster       ]
-[ ▷ Trailer     ]      [               ]      [ ▽  △  ♡  + ]         [ ▽  △  ♡  +   ]
-[ ▽  △  ♡  +    ]      [ ▽  △  ♡  +    ]      Title                  [  ▷ Trailer    ]
-Title                  Title                  2026·Movie  ▷Trailer   Title
+1a dark band            1b purple band          4 compact               4 full
+[  poster      ]        [  poster      ]        [  poster      ]        [  poster      ]
+[░▷ Trailer░░░░]        [▓▷ Trailer▓▓▓▓]        [ ▽  △  ♡  +   ]        [ ▽  △  ♡  +   ]
+[ ▽  △  ♡  +   ]        [ ▽  △  ♡  +   ]        [  ▷ Trailer   ] 32px   [  ▷ Trailer   ] 44px
 ```
 
-| | 1 Band on the poster | 2 Corner chip | 3 Title line | 4 Second strip row |
+| | 1a dark band | 1b purple band | 4 compact row | 4 full row |
 |---|---|---|---|---|
-| Trailer target (measured) | 173 × 36 (390), +4px hit up | 69 × 28, needs a 44px hit area | 60 × 28 | **173 × 44** (390), 158 × 44 (360) |
-| Hides poster art | **Yes**, the bottom 36px, where title art usually sits (see *Wicker* in `20-…-390`) | Yes, a corner. It also clashes with the top-left "Rewatch" chip at 360 (158px wide) | No | No |
-| Can be confused with the info tap | **Yes**: it's inside the poster, and a tap aimed at the lower poster plays a video instead | Somewhat: a corner of the poster becomes a different button | Its 44px hit area overlaps the title link just above it | **No**: the strip separates it from the poster |
-| Extra height per card | 0 (on the art) | 0 | about 10px | 44px |
-| Looks | Like part of the poster. Busy on light art | Familiar, but adds a third chip-like object to the art | Tidy, but "Trailer" competes with the year | One block with the rating row. Calm |
+| Card height vs today (390 / 360 / 1280) | **+44 / +44 / +44** (the strip only) | +44 / +44 / +44 | +78 / +78 / +78 | +88 / +88 / +88 |
+| Trailer tap area | 173 × 36 (390), 158 × 36 (360) | same | 173 × 44 hit (32 visible + 12 below) | 173 × 44 |
+| Art visible under it | **yes**, darkened | barely (it must be 90% opaque, see below) | n/a | n/a |
+| "Trailer" label contrast, worst case (pure white art) | **7.3:1** | 4.8:1 at 90% opacity, **4.0:1 (fails AA) at 80%** | uses the text token | uses the text token |
+| Clash with purple = on watchlist | none | **yes**: a purple band sits right above the purple ✓ cell (*Clayface*, *Resident Evil* in `21-…-390`) | none | none |
+| Mis-tap vs info | some (see below) | some | none | none |
 
-**Recommendation: 4.**
-- It's the only option where the trailer gets a full 44px target.
-- It never covers the art.
-- A thumb can't reach it by mistake from the poster, because the strip sits between them.
-- It costs 44px of height per card, and the grid stays readable (`23-…-390`).
+### 1a: translucent dark band (recommended)
+- **What it is:** a 36px band across the bottom of the poster with "▷ Trailer" in white, bold, 13px. Behind it is a black scrim: `linear-gradient(to top, rgb(0 0 0/.72) 0, rgb(0 0 0/.66) 36px, transparent 72px)`. The scrim is there so the label stays readable on any art, not as decoration. It continues the dark gradient the poster already has today (`PosterCard`'s `bg-[linear-gradient(to_top,rgb(0_0_0/0.7),transparent_45%)]`).
+- **A clear edge:** a 1px `rgb(255 255 255/.22)` line along the top of the band, so you can see where "trailer" stops and "info" starts.
+- **Art:** you can still see it through the band. On *Wicker*, the title lettering is darkened but readable, and the light *Dune* poster keeps its image.
+- **Why 36px:** that's the shortest height where the label has breathing room and the tap target clears WCAG's 24px with margin. Going to 44px would cover 8px more art. 36px is under our 44px aim, which is a rule knowingly bent. The hit area is exactly the visible band: it doesn't extend upward, because that would steal poster area without showing it.
+- **Mis-tap vs info:** the band is the bottom 14% of the poster (36 of 260px at 390), and the rest is info. A tap aimed at the bottom edge of the poster can start the trailer. That opens the trailer window, which closes with one tap or Esc, so a mis-tap costs a moment and changes no data.
+- **Full width or partial?** Full width. A band that only covers part of the width would leave a dead zone that looks like the band but opens info, which is more confusing than one clear edge.
+- **Theme:** the band is on the art, so it stays dark in light theme too (`20-…-light`).
+
+### 1b: translucent purple band
+- Same size and edge, filled with `--color-accent` at 90%.
+- **Contrast forces it nearly solid:** at 80% the white label fails AA on light art (4.0:1). At 90% it passes (4.8:1), but by then you hardly see the art.
+- **It clashes with the watchlist:** purple means "on your watchlist", and here a purple band sits on every poster, right above the solid purple ✓ cell. You'd have to make the band a different colour, which is 1a, or give the watchlist a new colour, which undoes your decision. **Not recommended.**
+
+### 4 compact vs 4 full
+- **Compact:** the row is 32px high, and its tap area extends 12px down into the gap above the title (`pt-3` instead of `pt-2.5`), so the target is still 44px. It saves 10px per card compared with 4 full.
+- **What compact can't do:** go any shorter. Below a 32px row, the 12px extension would run into the title link (§4a).
+
+### Recommendation: 1a
+- It's the shortest option. It adds only the strip (+44px), 34–44px less per card than either version of 4.
+- It keeps the art visible.
+- It has the best label contrast.
+- It doesn't overload purple.
+- The cost is a 36px tap target on the poster, with some chance of starting a trailer when you meant to open info.
+
+If you'd rather have zero mis-taps, choose **4 compact**.
 
 ### 4a. Getting to a title's info
 
@@ -129,7 +150,7 @@ Title                  Title                  2026·Movie  ▷Trailer   Title
 3. **Title line:** the title link and the Trailer button sit 2px apart vertically, so the Trailer's 44px hit area would overlap the title. Either the Trailer's target shrinks to its visible 28px (above WCAG's 24px minimum, but well under our 44px aim), or the title can't be a link. **That conflict is the main reason against option 3.**
 4. **Second strip row:** no overlap anywhere. Poster = info, title = info, row 1 = your marks, row 2 = trailer. Each area does one thing.
 
-## 5. Build spec (direction c, trailer option 4)
+## 5. Build spec (direction c, trailer option 1a; differences for 4 compact noted)
 
 ### Grid (decided)
 `lib/posterGrid.ts`: `grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 sm:gap-4`. Drop `min-[360px]:grid-cols-3`. The loading skeletons share it.
@@ -140,7 +161,8 @@ Title                  Title                  2026·Movie  ▷Trailer   Title
    - Rating: three `<button>`s inside a `<div role="group" aria-label="Your rating for {title}">`, which spans 3 columns (`col-span-3 grid grid-cols-3`). Each is `flex items-center justify-center text-muted hover:text-text transition-[color,transform] duration-150 active:[&>svg]:scale-[0.88] motion-reduce:transition-none`, with `aria-pressed` and `aria-label` "Didn't like" / "Like" / "Love". Selected classes: `text-text` / `text-like` / `text-love`, with a filled icon.
    - Watchlist: `<button aria-pressed aria-label="Add {title} to your watchlist" | "Remove {title} from your watchlist">`, with the same `title` text for mouse users. On: **`bg-accent text-white`** (solid purple cell) and the `check` icon. Without a trailer it's the tray's last cell, so it also takes `rounded-br-card`.
    - Focus: `focus-visible:outline-2 focus-visible:-outline-offset-[3px] outline-focus` (inset, so the tray doesn't clip it).
-3. **Trailer row** (inside the same tray, option 4): `col-span-4 h-11 inline-flex items-center justify-center gap-1.5 border-t border-border rounded-b-card text-[13px] font-semibold text-text hover:bg-surface`, with a 14px `play` icon and "Trailer". `aria-label="Watch the trailer for {title}"`. When the page passes no `onTrailer`, leave the row out, and the rating row closes the tray.
+3. **Trailer band (1a)**, a sibling of the poster `<Link>` inside the poster box, not nested in it: `absolute inset-x-0 bottom-0 z-[1] h-9 inline-flex items-center justify-center gap-1.5 border-t border-white/20 text-[13px] font-bold text-white`. Its scrim is a `before:` layer: `before:absolute before:inset-x-0 before:bottom-0 before:h-[72px] before:-z-[1] before:pointer-events-none before:bg-[linear-gradient(to_top,rgb(0_0_0/0.72)_0,rgb(0_0_0/0.66)_36px,transparent_72px)]`. Use a 14px `play` icon and "Trailer", with `aria-label="Watch the trailer for {title}"`. Focus: `focus-visible:outline-2 focus-visible:-outline-offset-2 outline-white`. Leave the band out when there's no `onTrailer`. The scrim colours are fixed black and white, not theme tokens, because they sit on the art (the same rule as today's poster gradient).
+   - *If 4 compact is chosen instead:* add a `col-span-4 h-8 relative border-t border-border rounded-b-card text-[13px] font-semibold text-muted hover:text-text` row to the tray, with `after:absolute after:inset-x-0 after:top-0 after:-bottom-3` for the 44px hit area, and make the caption `pt-3`.
 4. **Caption** (`pt-2.5`): the title becomes a second link to the info card (§4a). The meta line is unchanged.
 
 Props: replace `rating` + `onList` with `entry?: CardEntry | null` and use `useEntryActions` (as the card does). Discover (`search/page.tsx`) has to start passing it: today its grid shows no rating or watchlist state at all (`01-before-grid-*`).
@@ -187,7 +209,7 @@ From `grep -rn "[Qq]ueue" app components lib` (code identifiers like `inQueue` a
 The worker should re-run the grep after building and confirm no "queue" text is left in the UI.
 
 ## 6a. Accessibility check (Vercel Web Interface Guidelines)
-- **Tap targets** (measured on the mocks): Trailer row 173 × 44 (390) and 158 × 44 (360). Rating and watchlist buttons: 390: **43 × 44** each; 360: **39.5 × 44**; 1280: 40.6 × 44 (mouse). Every button clears WCAG 2.5.8 (24px). Width is under our 44px aim at 360 by 4.5px; there's no gap between targets, but each is 39px+, so mis-taps between neighbours are unlikely. **Rule knowingly bent:** 44px width at 360 (39.5px).
+- **Tap targets** (measured on the mocks): Trailer band (1a) 173 × 36 (390) and 158 × 36 (360), above WCAG's 24px but under our 44px aim (rule knowingly bent). 4 compact would give 44. Rating and watchlist buttons: 390: **43 × 44** each; 360: **39.5 × 44**; 1280: 40.6 × 44 (mouse). Every button clears WCAG 2.5.8 (24px). Width is under our 44px aim at 360 by 4.5px; there's no gap between targets, but each is 39px+, so mis-taps between neighbours are unlikely. **Rule knowingly bent:** 44px width at 360 (39.5px).
 - Icon-only buttons all have `aria-label`, and icons are `aria-hidden`. Rating and watchlist use `aria-pressed`. The rating group has `role="group"` and a label.
 - Focus: visible `:focus-visible` outline in `--color-focus`, inset so the tray doesn't clip it (`1280` shots, 6th poster). Tab order: poster link, 👎, 👍, ♥, +, Trailer. The title link is `tabIndex={-1}`, because it goes to the same place as the poster.
 - Pressed: the icon scales to 0.88 (transform only, 150ms, off under `prefers-reduced-motion`).
