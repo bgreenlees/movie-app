@@ -9,6 +9,8 @@ import {
   nextRating,
   normalizeRating,
   offerUnqueue,
+  optimisticQueue,
+  optimisticRate,
   readWriteResult,
   removedMessage,
   toCardEntry,
@@ -185,9 +187,9 @@ describe("offerUnqueue", () => {
 
 describe("removedMessage", () => {
   it("mentions the note when one goes with the row", () => {
-    expect(removedMessage(entry({ review: "x" }))).toBe("Removed from your queue, with your note");
-    expect(removedMessage(entry({ review: "  " }))).toBe("Removed from your queue");
-    expect(removedMessage(null)).toBe("Removed from your queue");
+    expect(removedMessage(entry({ review: "x" }))).toBe("Removed from your watchlist, with your note");
+    expect(removedMessage(entry({ review: "  " }))).toBe("Removed from your watchlist");
+    expect(removedMessage(null)).toBe("Removed from your watchlist");
   });
 });
 
@@ -227,5 +229,27 @@ describe("readWriteResult", () => {
   it("throws on anything else", () => {
     expect(() => readWriteResult("movie", { error: "x" })).toThrow();
     expect(() => readWriteResult("movie", null)).toThrow();
+  });
+});
+
+describe("optimisticRate / optimisticQueue (what a tap shows at once)", () => {
+  it("a rating on an unlisted title marks it seen, not on the watchlist", () => {
+    expect(optimisticRate(null, 2)).toMatchObject({ rating: 2, seen: true, inQueue: false });
+    expect(buildRateRequest("movie", 7, null, 2)).toEqual({ url: "/api/watchlist", method: "POST", body: { movieId: 7, rating: 2 } });
+  });
+  it("a rating never takes a title off the watchlist", () => {
+    expect(optimisticRate(entry({ inQueue: true }), 3)).toMatchObject({ rating: 3, inQueue: true, seen: true });
+  });
+  it("clearing a rating keeps the row otherwise; on nothing it stays nothing", () => {
+    expect(optimisticRate(entry({ rating: 2, seen: true, inQueue: true }), 0)).toMatchObject({ rating: null, inQueue: true, seen: true });
+    expect(optimisticRate(null, 0)).toBeNull();
+  });
+  it("adding to the watchlist keeps the rating and clears not-for-me", () => {
+    expect(optimisticQueue(entry({ rating: 3, seen: true, notForMe: true }), true)).toMatchObject({ inQueue: true, rating: 3, notForMe: false });
+    expect(optimisticQueue(null, true)).toMatchObject({ inQueue: true, rating: null });
+  });
+  it("taking an unseen title off the watchlist removes the row; a seen one keeps it", () => {
+    expect(optimisticQueue(entry({ inQueue: true }), false)).toBeNull();
+    expect(optimisticQueue(entry({ inQueue: true, seen: true, rating: 2 }), false)).toMatchObject({ inQueue: false, rating: 2 });
   });
 });

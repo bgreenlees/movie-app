@@ -172,7 +172,6 @@ export default function PosterCard({
             prefetch={false}
             onClick={onPosterClick}
             tabIndex={-1}
-            aria-label={`${title}: details`}
             className="hover:underline underline-offset-4"
           >
             {title}

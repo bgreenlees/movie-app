@@ -21,9 +21,9 @@ describe("Skeleton", () => {
 });
 
 describe("shared poster grid", () => {
-  it("is 3 columns on phones (2 under 360px), then auto-fill ~150px columns", () => {
+  it("is 2 columns on phones (#237), then auto-fill ~150px columns", () => {
     expect(POSTER_GRID_CLASS).toContain("grid-cols-2");
-    expect(POSTER_GRID_CLASS).toContain("min-[360px]:grid-cols-3");
+    expect(POSTER_GRID_CLASS).not.toContain("grid-cols-3");
     expect(POSTER_GRID_CLASS).toContain("repeat(auto-fill,minmax(150px,1fr))");
   });
 });
