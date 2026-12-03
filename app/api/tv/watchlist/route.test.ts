@@ -80,6 +80,19 @@ describe("POST /api/tv/watchlist validation", () => {
     expect(create).toMatchObject({ status: "WANT_TO_WATCH", rating: 3, inQueue: true, seen: true, notForMe: false, watching: false });
   });
 
+  it("a rating alone means seen, not queued", async () => {
+    await post({ tvShowId: 1399, rating: 3 });
+    expect(m.prisma.tVWatchlistEntry.upsert.mock.calls[0][0].create).toMatchObject({
+      status: "WATCHED", rating: 3, inQueue: false, seen: true, notForMe: false, watching: false,
+    });
+  });
+
+  it("answers 409 when the row changed before the delete", async () => {
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue({ ...existingRow, status: "WANT_TO_WATCH", rating: null, inQueue: true, seen: false });
+    m.prisma.tVWatchlistEntry.deleteMany.mockResolvedValue({ count: 0 });
+    expect((await post({ tvShowId: 1399, inQueue: false })).status).toBe(409);
+  });
+
   it("returns the flags on the entry", async () => {
     m.prisma.tVWatchlistEntry.upsert.mockResolvedValue({ id: "t1", status: "WATCHED", rating: 2, inQueue: true, seen: true, notForMe: false, watching: false });
     const res = await post({ tvShowId: 1399, rating: 2 });

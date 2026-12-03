@@ -51,6 +51,21 @@ export function hasFlags(flags: FlagInput): boolean {
   return Object.keys(flags).length > 0;
 }
 
+/**
+ * What a create (POST) means. With no `status` and no flags: a rating alone means "seen"
+ * (rating = seen, the queue is independent); nothing at all means "add to the queue".
+ * A `status` or any flag is taken as sent.
+ */
+export function createRequest(
+  status: LegacyStatus | undefined,
+  rating: number | null | undefined,
+  flags: FlagInput,
+): { status?: LegacyStatus; flags: FlagInput } {
+  if (status !== undefined || hasFlags(flags)) return { status, flags };
+  if (rating !== null && rating !== undefined) return { flags: { seen: true } };
+  return { status: "WANT_TO_WATCH", flags };
+}
+
 /** The `?list=` value: null when absent. */
 export function parseList(kind: EntryKind, raw: string | null): Result<ListName | null> {
   if (raw === null) return { ok: true, value: null };

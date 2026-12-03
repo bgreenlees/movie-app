@@ -64,7 +64,7 @@ describe("PATCH /api/watchlist/[id] validation", () => {
   it("rating a want-list title keeps it on the want list, now seen", async () => {
     await patch({ rating: 3 });
     const data = m.prisma.watchlistEntry.update.mock.calls[0][0].data;
-    expect(data).toEqual({ rating: 3, status: "WANT_TO_WATCH", inQueue: true, seen: true, notForMe: false });
+    expect(data).toEqual({ rating: 3, status: "WANT_TO_WATCH", inQueue: true, seen: true, notForMe: false, watchedAt: expect.any(Date) });
   });
 
   it("rating a not-interested title keeps it not interested, as before", async () => {
@@ -172,3 +172,19 @@ describe("PATCH /api/watchlist/[id] new fields", () => {
     expect((await (await patch({ rating: 3 })).json()).entry).toMatchObject({ inQueue: true, seen: true, notForMe: false });
   });
 });
+
+describe("PATCH /api/watchlist/[id] watchedAt", () => {
+  it("rating a queued, unseen title sets watchedAt (it becomes seen) and keeps it queued", async () => {
+    await patch({ rating: 3 });
+    const data = m.prisma.watchlistEntry.update.mock.calls[0][0].data;
+    expect(data).toMatchObject({ rating: 3, seen: true, inQueue: true });
+    expect(data.watchedAt).toBeInstanceOf(Date);
+  });
+
+  it("rating an already-seen title leaves watchedAt alone", async () => {
+    m.prisma.watchlistEntry.findUnique.mockResolvedValue(row({ status: "WATCHED", inQueue: false, seen: true }));
+    await patch({ rating: 3 });
+    expect(m.prisma.watchlistEntry.update.mock.calls[0][0].data).not.toHaveProperty("watchedAt");
+  });
+});
+

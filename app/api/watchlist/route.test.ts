@@ -81,6 +81,17 @@ describe("POST /api/watchlist new fields", () => {
     expect(created()).toMatchObject({ status: "WANT_TO_WATCH", inQueue: true, seen: false, notForMe: false, watchedAt: null });
   });
 
+  it("a rating alone means seen, not queued (the legacy status path is separate)", async () => {
+    await post({ movieId: 550, rating: 3 });
+    expect(created()).toMatchObject({ status: "WATCHED", rating: 3, inQueue: false, seen: true, notForMe: false });
+    expect(created().watchedAt).toBeInstanceOf(Date);
+  });
+
+  it("a rating with an explicit status keeps the status", async () => {
+    await post({ movieId: 550, rating: 3, status: "WANT_TO_WATCH" });
+    expect(created()).toMatchObject({ status: "WANT_TO_WATCH", rating: 3, inQueue: true, seen: true });
+  });
+
   it("rated and queued at once", async () => {
     await post({ movieId: 550, rating: 3, inQueue: true });
     expect(created()).toMatchObject({ status: "WANT_TO_WATCH", rating: 3, inQueue: true, seen: true });

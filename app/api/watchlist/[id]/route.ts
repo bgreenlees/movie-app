@@ -84,19 +84,15 @@ export async function PATCH(
         return NextResponse.json({ deleted: true });
       }
       const stateData = next ? movieWriteData(next) : {};
-      // watchedAt: the flag path follows `seen`; the old status path keeps its old rules.
+      // watchedAt follows `seen` (set when it turns true, cleared when it turns false). An explicit
+      // old-style `status` of WATCHED / WANT_TO_WATCH keeps its old rule.
+      const seenNow = next && !current.seen && next.seen ? new Date() : next && current.seen && !next.seen ? null : undefined;
       const watchedAt =
-        next && useFlags
-          ? next.seen && !current.seen
-            ? new Date()
-            : !next.seen && current.seen
-              ? null
-              : undefined
-          : status?.ok && status.value === "WATCHED"
-            ? new Date()
-            : status?.ok && status.value === "WANT_TO_WATCH"
-              ? null
-              : undefined;
+        status?.ok && !useFlags && status.value === "WATCHED"
+          ? new Date()
+          : status?.ok && !useFlags && status.value === "WANT_TO_WATCH"
+            ? null
+            : seenNow;
 
       try {
         const entry = await prisma.watchlistEntry.update({

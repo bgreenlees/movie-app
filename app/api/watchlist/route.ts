@@ -14,7 +14,7 @@ import {
   readJsonObject,
 } from "@/lib/validation";
 import { emptyState, movieWriteData } from "@/lib/entryState";
-import { RATED_ORDER, hasFlags, movieListWhere, parseFlags, parseList, resolveChange, withFlags } from "@/lib/listRequest";
+import { RATED_ORDER, createRequest, movieListWhere, parseFlags, parseList, resolveChange, withFlags } from "@/lib/listRequest";
 
 export async function GET(req: NextRequest) {
   try {
@@ -107,13 +107,8 @@ export async function POST(req: NextRequest) {
     }
     const movieId = movieIdResult.value;
     const status = statusResult.value;
-    const flags = flagsResult.value;
-    const useFlags = hasFlags(flags);
-    const state = resolveChange("movie", emptyState(), "WANT_TO_WATCH", {
-      status: status ?? (useFlags ? undefined : "WANT_TO_WATCH"),
-      rating: ratingResult.value,
-      flags,
-    });
+    const asked = createRequest(status, ratingResult.value, flagsResult.value);
+    const state = resolveChange("movie", emptyState(), "WANT_TO_WATCH", { ...asked, rating: ratingResult.value });
     if (state === "delete") {
       return NextResponse.json({ error: "Nothing to add: set inQueue, seen or notForMe" }, { status: 400 });
     }
@@ -163,7 +158,7 @@ export async function POST(req: NextRequest) {
         platform: platformResult.value,
         watchType: watchTypeResult.value,
         review: reviewResult.value,
-        watchedAt: (useFlags ? state.seen : status === "WATCHED") ? new Date() : null,
+        watchedAt: (asked.status === undefined ? state.seen : asked.status === "WATCHED") ? new Date() : null,
       },
       include: {
         movie: true,

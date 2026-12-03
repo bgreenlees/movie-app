@@ -14,7 +14,7 @@ import {
   readJsonObject,
 } from "@/lib/validation";
 import { emptyState, entryState, tvWriteData, unchangedSince } from "@/lib/entryState";
-import { RATED_ORDER, hasFlags, parseFlags, parseList, resolveChange, tvListWhere, withFlags } from "@/lib/listRequest";
+import { RATED_ORDER, createRequest, parseFlags, parseList, resolveChange, tvListWhere, withFlags } from "@/lib/listRequest";
 
 export async function GET(req: NextRequest) {
   try {
@@ -117,12 +117,7 @@ export async function POST(req: NextRequest) {
     // Upsert watchlist entry (adding a show that's already on a list updates it). Flags and
     // `status` are written together (lib/entryState.ts). Old clients (status / rating only) get
     // the status and rating they sent; new ones get the flag rules, where "nothing left" deletes.
-    const flags = flagsResult.value;
-    const change = {
-      status: statusResult.value ?? (hasFlags(flags) ? undefined : ("WANT_TO_WATCH" as const)),
-      rating: rating?.value,
-      flags,
-    };
+    const change = { ...createRequest(statusResult.value, rating?.value, flagsResult.value), rating: rating?.value };
     const progress = {
       ...(b.platform !== undefined && { platform: platform.value }),
       ...(b.review !== undefined && { review: review.value }),
