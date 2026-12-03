@@ -203,43 +203,33 @@ test("first-run onboarding picker works on a phone: titles shown, 5-pick cap, Es
   await expect(dialog).toBeHidden();
 });
 
-test("Rate page: rate 10 titles, skipped and rated titles don't come back, rated ones land on Rated", async ({ page }) => {
+test("Rate page: the standard poster grid; rate from the card, the badge shows, saved as seen not queued", async ({ page }) => {
   await signIn(page, newTestEmail("rate"));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/rate");
   await expect(page.getByRole("heading", { name: "Rate", exact: true })).toBeVisible();
-  const title = page.getByRole("heading", { level: 2 });
-  await expect(title).toBeVisible();
-  const seen: string[] = [];
+  await expect(page.getByText("Rate 10 for better picks")).toBeVisible();
 
-  // "Haven't seen" on the first title, then rate the next ten
-  seen.push((await title.textContent()) ?? "");
-  await page.getByRole("button", { name: /^Haven't seen/ }).click();
-  const rated: string[] = [];
-  for (let i = 0; i < 10; i++) {
-    await expect(title).not.toHaveText(seen[seen.length - 1]);
-    const name = (await title.textContent()) ?? "";
-    rated.push(name);
-    await page.getByRole("button", { name: /^Loved/ }).click();
-    seen.push(name);
-  }
-  await expect(page.getByText("10 rated")).toBeVisible();
-  expect(new Set([...seen]).size).toBe(seen.length);
+  // Same grid and cards as Search
+  const plus = page.getByRole("button", { name: /^Add Stub .* to a list$/ });
+  await expect(plus.first()).toBeVisible();
+  const label = await plus.first().getAttribute("aria-label");
+  const title = label!.replace(/^Add /, "").replace(/ to a list$/, "");
 
-  // Saved: ten rated rows on the Rated list (rating alone: seen, not queued)
+  // Tap it: the card opens; 👍 rates it (rating alone = seen, not queued)
+  await plus.first().click();
+  await expect(page.getByRole("heading", { level: 2, name: title, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Like", exact: true }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+
+  // The poster stays in place with the 👍 badge, and the counter moves
+  await expect(page.getByRole("img", { name: "You rated it Like" })).toHaveCount(1);
+  await expect(page.getByText("1 rated")).toBeVisible();
+  await expect(page.getByRole("button", { name: `On your list: ${title}. Update` })).toBeVisible();
+
+  // Saved: one rated row, nothing queued
   const count = async (path: string) => (await (await page.request.get(path)).json()).entries.length as number;
   const ratedCount = async () => (await count("/api/watchlist?list=rated")) + (await count("/api/tv/watchlist?list=rated"));
-  await expect.poll(ratedCount).toBe(10);
+  await expect.poll(ratedCount).toBe(1);
   expect((await count("/api/watchlist?list=queue")) + (await count("/api/tv/watchlist?list=queue"))).toBe(0);
-
-  // After a reload, neither the skipped nor any rated title is shown again
-  await page.reload();
-  await expect(title).toBeVisible();
-  const first = (await title.textContent()) ?? "";
-  expect(seen).not.toContain(first);
-  // Undo puts the last title back and removes its rating
-  await page.getByRole("button", { name: /^Loved/ }).click();
-  await page.getByRole("button", { name: /^Undo/ }).click();
-  await expect(title).toHaveText(first);
-  await expect.poll(ratedCount).toBe(10);
 });
