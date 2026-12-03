@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
-import { episodeMeta, seasonProgress, statusChip, yearMeta } from "@/lib/posterCard";
+import { episodeMeta, seasonProgress, yearMeta } from "@/lib/posterCard";
+import { rewatchChip } from "@/lib/ratedList";
+import RatedTab, { RateItButton } from "@/components/lists/RatedTab";
 import TrailerModal from "@/components/movies/TrailerModal";
 import AddTVModal from "@/components/tv/AddTVModal";
 import Skeleton from "@/components/ui/Skeleton";
@@ -10,7 +12,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
 import toast from "react-hot-toast";
 
-type Tab = "watching" | "want" | "finished";
+type Tab = "watching" | "queue" | "rated";
 
 interface TVShow {
   id: number;
@@ -24,6 +26,9 @@ interface TVEntry {
   id: string;
   tvShowId: number;
   status: string;
+  inQueue: boolean;
+  seen: boolean;
+  watching: boolean;
   platform?: string | null;
   rating?: number | null;
   review?: string | null;
@@ -54,16 +59,10 @@ function daysUntil(dateStr: string | null): number | null {
   return Math.ceil((new Date(dateStr).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 }
 
-const STATUS_MAP: Record<Tab, string> = {
-  watching: "WATCHING",
-  want: "WANT_TO_WATCH",
-  finished: "WATCHED",
-};
-
 const TAB_LABELS: Record<Tab, string> = {
   watching: "Watching",
-  want: "Want to Watch",
-  finished: "Finished",
+  queue: "Queue",
+  rated: "Rated",
 };
 
 const EMPTY_STATES: Record<Tab, { title: string; body: string; action: { label: string; href: string } }> = {
@@ -72,22 +71,23 @@ const EMPTY_STATES: Record<Tab, { title: string; body: string; action: { label: 
     body: "Find a show and mark it as Watching to track your next episodes here.",
     action: { label: "Browse TV shows", href: "/tv" },
   },
-  want: {
-    title: "Your TV watchlist is empty",
-    body: "Discover TV shows and add them here.",
+  queue: {
+    title: "Nothing queued",
+    body: "Add shows with + Queue on any poster card.",
     action: { label: "Browse TV shows", href: "/tv" },
   },
-  finished: {
-    title: "No finished shows yet",
-    body: "Shows you finish show up here.",
-    action: { label: "Browse TV shows", href: "/tv" },
+  // The Rated tab has its own empty state (RatedTab).
+  rated: {
+    title: "Nothing rated yet",
+    body: "Rate a few to sharpen your picks.",
+    action: { label: "Rate some titles", href: "/rate" },
   },
 };
 
 // Returns null (after toasting) when the request fails.
 async function loadEntries(tab: Tab): Promise<TVEntry[] | null> {
   try {
-    const res = await fetch(`/api/tv/watchlist?status=${STATUS_MAP[tab]}`);
+    const res = await fetch(`/api/tv/watchlist?list=${tab}`);
     if (res.ok) {
       const data = await res.json();
       return data.entries || [];
@@ -190,6 +190,52 @@ export default function MyTVPage() {
         })
       : entries;
 
+  const renderCard = (entry: TVEntry, unrated = false) => {
+      const watching = activeTab === "watching";
+      const next = watching ? nextEpisodes[entry.tvShowId] : undefined;
+      const days = next ? daysUntil(next?.air_date ?? null) : null;
+      const progress =
+        watching && entry.currentSeason
+          ? seasonProgress(entry.currentEpisode, episodeCounts[entry.tvShowId]?.[entry.currentSeason])
+          : null;
+      const nextCode = next
+        ? `S${String(next.season_number).padStart(2, "0")}E${String(next.episode_number).padStart(2, "0")}`
+        : "";
+      return (
+        <PosterCard
+          key={entry.id}
+          id={entry.tvShowId}
+          mediaType="tv"
+          title={entry.tvShow.name}
+          posterPath={entry.tvShow.posterPath}
+          overview={entry.tvShow.overview ?? undefined}
+          meta={
+            (watching ? episodeMeta(entry.currentSeason, entry.currentEpisode) : null) ??
+            yearMeta(entry.tvShow.firstAirDate, "tv")
+          }
+          progress={progress}
+          statusChip={activeTab === "queue" ? rewatchChip(entry.rating) : null}
+          rating={entry.rating}
+          onList={entry.inQueue}
+          onAdd={() => setSelectedShow(entry)}
+          onTrailer={() => setTrailer({ id: entry.tvShowId, title: entry.tvShow.name })}
+        >
+          {unrated && <RateItButton title={entry.tvShow.name} onClick={() => setSelectedShow(entry)} />}
+          {next && (
+            <p
+              className={`mt-1 text-[13px] leading-[18px] ${
+                days !== null && days >= 0 ? "text-accent-text" : "text-muted"
+              }`}
+            >
+              {days !== null && days >= 0
+                ? `Next: ${nextCode} · ${days === 0 ? "Today!" : days === 1 ? "Tomorrow" : `${days}d`}`
+                : `${nextCode}${next.air_date ? ` · ${formatAirDate(next.air_date)}` : ""}`}
+            </p>
+          )}
+        </PosterCard>
+      );
+  };
+
   return (
     <div className="max-w-7xl mx-auto p-6">
       <h1 className="text-3xl font-bold mb-6" style={{ color: "var(--primary)" }}>
@@ -201,7 +247,7 @@ export default function MyTVPage() {
         className="flex gap-1 mb-6 p-1 rounded-lg w-fit"
         style={{ backgroundColor: "var(--border)" }}
       >
-        {(["watching", "want", "finished"] as Tab[]).map((tab) => (
+        {(["watching", "queue", "rated"] as Tab[]).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -221,6 +267,8 @@ export default function MyTVPage() {
         <Skeleton label="Loading your shows" />
       ) : loadFailed ? (
         <ErrorState title="Couldn't load your shows" onRetry={() => fetchEntries(activeTab)} />
+      ) : activeTab === "rated" ? (
+        <RatedTab entries={entries} noun="shows" icon="👍" renderCard={renderCard} />
       ) : displayEntries.length === 0 ? (
         <EmptyState icon="📺" {...EMPTY_STATES[activeTab]} />
       ) : (
@@ -280,51 +328,7 @@ export default function MyTVPage() {
             )}
 
           {/* Card grid */}
-          <div className={POSTER_GRID}>
-            {displayEntries.map((entry) => {
-              const watching = activeTab === "watching";
-              const next = watching ? nextEpisodes[entry.tvShowId] : undefined;
-              const days = next ? daysUntil(next?.air_date ?? null) : null;
-              const progress =
-                watching && entry.currentSeason
-                  ? seasonProgress(entry.currentEpisode, episodeCounts[entry.tvShowId]?.[entry.currentSeason])
-                  : null;
-              const nextCode = next
-                ? `S${String(next.season_number).padStart(2, "0")}E${String(next.episode_number).padStart(2, "0")}`
-                : "";
-              return (
-                <PosterCard
-                  key={entry.id}
-                  id={entry.tvShowId}
-                  mediaType="tv"
-                  title={entry.tvShow.name}
-                  posterPath={entry.tvShow.posterPath}
-                  overview={entry.tvShow.overview ?? undefined}
-                  meta={
-                    (watching ? episodeMeta(entry.currentSeason, entry.currentEpisode) : null) ??
-                    yearMeta(entry.tvShow.firstAirDate, "tv")
-                  }
-                  progress={progress}
-                  statusChip={statusChip(entry.status, entry.rating)}
-                  onList
-                  onAdd={() => setSelectedShow(entry)}
-                  onTrailer={() => setTrailer({ id: entry.tvShowId, title: entry.tvShow.name })}
-                >
-                  {next && (
-                    <p
-                      className={`mt-1 text-[13px] leading-[18px] ${
-                        days !== null && days >= 0 ? "text-accent-text" : "text-muted"
-                      }`}
-                    >
-                      {days !== null && days >= 0
-                        ? `Next: ${nextCode} · ${days === 0 ? "Today!" : days === 1 ? "Tomorrow" : `${days}d`}`
-                        : `${nextCode}${next.air_date ? ` · ${formatAirDate(next.air_date)}` : ""}`}
-                    </p>
-                  )}
-                </PosterCard>
-              );
-            })}
-          </div>
+          <div className={POSTER_GRID}>{displayEntries.map((entry) => renderCard(entry))}</div>
         </>
       )}
 

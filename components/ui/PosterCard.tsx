@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { getPosterUrl } from "@/lib/tmdbImages";
 import { detailHref, type MediaType } from "@/lib/posterCard";
+import { ratingIcon, ratingLabel } from "../../lib/ratedList";
 import MovieDetailModal from "@/components/movies/MovieDetailModal";
 import TVShowDetailModal from "@/components/tv/TVShowDetailModal";
 
@@ -31,6 +32,8 @@ export interface PosterCardProps {
   progress?: number | null;
   /** Top-left chip ("Watching", "Want", "Seen ♥"). Pass it on My lists only. */
   statusChip?: string | null;
+  /** Your 1–3 rating: shows a small ♥ / 👍 / 👎 badge top right (hidden while a chip is showing). */
+  rating?: number | null;
   /** Already on one of my lists: the action shows ✓ instead of +. */
   onList?: boolean;
   /** The one action: opens the Add / Update sheet. */
@@ -50,6 +53,7 @@ export default function PosterCard({
   meta,
   progress,
   statusChip,
+  rating,
   onList = false,
   onAdd,
   onTrailer,
@@ -99,6 +103,16 @@ export default function PosterCard({
         {statusChip && (
           <span className="pointer-events-none absolute left-2 top-2 rounded-chip bg-bg/85 px-2 py-1 text-[12px] font-bold uppercase leading-4 tracking-[0.06em] text-accent-text">
             {statusChip}
+          </span>
+        )}
+
+        {!statusChip && ratingIcon(rating) && (
+          <span
+            role="img"
+            aria-label={`You rated it ${ratingLabel(rating)}`}
+            className="pointer-events-none absolute right-2 top-2 flex h-[26px] w-[26px] items-center justify-center rounded-full bg-bg/85 text-[13px] leading-none shadow-[0_1px_4px_rgba(0,0,0,0.5)]"
+          >
+            {ratingIcon(rating)}
           </span>
         )}
 

@@ -86,4 +86,15 @@ describe("PosterCard", () => {
     expect(html).toContain('aria-label="30% of season watched"');
     expect(html).toContain("width:30%");
   });
+
+  it("shows a rating badge for a 1–3 rating, but not alongside a chip or for other values", () => {
+    const badge = renderToStaticMarkup(<PosterCard id={1} mediaType="movie" title="X" posterPath={null} rating={3} onAdd={noop} />);
+    expect(badge).toContain('aria-label="You rated it Love"');
+    const withChip = renderToStaticMarkup(
+      <PosterCard id={1} mediaType="movie" title="X" posterPath={null} rating={3} statusChip="Rewatch ♥" onAdd={noop} />
+    );
+    expect(withChip).not.toContain("You rated it");
+    const none = renderToStaticMarkup(<PosterCard id={1} mediaType="movie" title="X" posterPath={null} rating={5} onAdd={noop} />);
+    expect(none).not.toContain("You rated it");
+  });
 });
