@@ -95,7 +95,7 @@ describe("Poster strip states (spec §3)", () => {
 
   it("didn't like: the thumb fills in the text colour, no hue", () => {
     const html = poster(entry({ rating: 1, seen: true }));
-    expect(pressed(html)).toEqual(["Didn't like".replace("'", "&#x27;")]);
+    expect(pressed(html)).toEqual(["Didn&#x27;t like"]); // as React escapes it in the HTML
     expect(html).not.toMatch(/text-(like|love)/);
   });
 
