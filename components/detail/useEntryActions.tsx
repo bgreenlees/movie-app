@@ -10,6 +10,8 @@ import {
   buildRevertRequest,
   cleanNote,
   offerUnqueue,
+  optimisticQueue,
+  optimisticRate,
   readWriteResult,
   removedMessage,
   type CardEntry,
@@ -36,7 +38,7 @@ const BLANK: CardEntry = {
   review: null,
 };
 
-/** A toast with one action button (Undo, Take it off your queue). 6 seconds. */
+/** A toast with one action button (Undo, Remove from watchlist). 6 seconds. */
 function actionToast(message: string, label: string, onAction: () => void) {
   toast(
     (t) => (
@@ -59,8 +61,9 @@ function actionToast(message: string, label: string, onAction: () => void) {
 }
 
 /**
- * Rate, queue, "not for me" and note for one title, shared by the poster card and the detail
- * page (docs/design/218-rate-or-queue/spec.md §3–§4).
+ * Rate, watchlist, "not for me" and note for one title, shared by the poster strip, the poster
+ * card and the detail page (docs/design/218-rate-or-queue/spec.md §3–§4,
+ * docs/design/237-poster-actions/spec.md §5).
  *
  * Every tap shows at once (optimistic). Writes run one at a time, each built from the last row
  * the server confirmed, so quick taps on an unlisted title can't create it twice. If a write
@@ -114,7 +117,7 @@ export function useEntryActions({ kind, titleId, initial, onSaved }: Options) {
     [kind]
   );
 
-  /** Puts the row back as it was before a queue / not-for-me change (the toasts' Undo). */
+  /** Puts the row back as it was before a watchlist / not-for-me change (the toasts' Undo). */
   const revert = useCallback(
     (before: CardEntry | null) =>
       run(
@@ -127,18 +130,18 @@ export function useEntryActions({ kind, titleId, initial, onSaved }: Options) {
   const setQueue = useCallback(
     (on: boolean) =>
       run(
-        (e) => {
-          if (on) return { ...(e ?? BLANK), inQueue: true, notForMe: false };
-          if (!e) return null;
-          const next = { ...e, inQueue: false, watching: false };
-          return next.seen || next.notForMe ? next : null;
-        },
+        (e) => optimisticQueue(e, on),
         (current) => buildQueueRequest(kind, titleId, current?.id || null, on),
         (before, result) => {
-          // Taking an unseen title off the queue deletes its row (and its note): say so, with Undo.
-          if (!on && before && !result) actionToast(removedMessage(before), "Undo", () => revert(before));
+          // Every change says what happened, with Undo (spec §5 Behaviour). Taking an unseen
+          // title off deletes its row and its note, so the message mentions the note.
+          if (on && !before?.inQueue && result?.inQueue) {
+            actionToast("Added to your watchlist", "Undo", () => revert(before));
+          } else if (!on && before?.inQueue) {
+            actionToast(result ? removedMessage(null) : removedMessage(before), "Undo", () => revert(before));
+          }
         }
-      ).catch(() => toast.error(on ? "Couldn't add it to your queue" : "Couldn't take it off your queue")),
+      ).catch(() => toast.error(on ? "Couldn't add it to your watchlist" : "Couldn't remove it from your watchlist")),
     [run, kind, titleId, revert]
   );
 
@@ -146,14 +149,11 @@ export function useEntryActions({ kind, titleId, initial, onSaved }: Options) {
   const rate = useCallback(
     (rating: number) =>
       run(
-        (e) => {
-          if (rating) return { ...(e ?? BLANK), rating, seen: true, notForMe: false };
-          return e ? { ...e, rating: null } : null;
-        },
+        (e) => optimisticRate(e, rating),
         (current) => buildRateRequest(kind, titleId, current?.id || null, rating),
         (before, result) => {
           if (offerUnqueue(before, rating) && result?.inQueue) {
-            actionToast("Saved. Watched it?", "Take it off your queue", () => {
+            actionToast("Saved. Watched it?", "Remove from watchlist", () => {
               setQueue(false);
             });
           }
