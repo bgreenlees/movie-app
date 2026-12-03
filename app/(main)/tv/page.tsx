@@ -1,5 +1,7 @@
 "use client";
 
+import { Tv } from "lucide-react";
+
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
@@ -221,7 +223,7 @@ function TVDiscoverInner() {
 
       {!isLoading && !loadFailed && displayShows.length === 0 && (
         <EmptyState
-          icon="📺"
+          icon={<Tv size={28} strokeWidth={1.75} aria-hidden="true" />}
           title={urlQuery ? "No TV shows found" : "No TV shows to show yet"}
           body={urlQuery ? "Try a different search term." : "Check back soon, or try searching for a show."}
         />

@@ -1,5 +1,7 @@
 "use client";
 
+import { Popcorn } from "lucide-react";
+
 import { useEffect, useState } from "react";
 import PairCard, { PAIR_GRID, type PairCardTitle } from "./PairCard";
 import EmptyState from "@/components/ui/EmptyState";
@@ -156,7 +158,7 @@ export default function WatchTogetherShelves({
       />
       {both.length + theirs.length + mine.length === 0 && (
         <EmptyState
-          icon="🍿"
+          icon={<Popcorn size={28} strokeWidth={1.75} aria-hidden="true" />}
           title="No shelves yet"
           body={`Rate some movies and shows, and ask ${name} to do the same, to fill in more shelves here.`}
         />

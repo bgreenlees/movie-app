@@ -1,5 +1,7 @@
 "use client";
 
+import { Search } from "lucide-react";
+
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -904,7 +906,7 @@ function DiscoverPageInner() {
 
       {!isLoading && isEmpty && (exhausted || !showLoadMoreFooter) && (
         <EmptyState
-          icon="🔎"
+          icon={<Search size={28} strokeWidth={1.75} aria-hidden="true" />}
           title={
             isPersonMode
               ? `No ${mediaType === "tv" ? "TV credits" : "movie credits"} for ${personData?.name || personNameParam}`

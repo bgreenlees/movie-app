@@ -1,5 +1,7 @@
 "use client";
 
+import { Dices } from "lucide-react";
+
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -259,6 +261,8 @@ function WhatToWatch() {
     pair ? myEntries[candidateKey(p)] : data?.watchlist[candidateKey(p)];
 
   // The strip under each poster: my row, or undefined while my lists are still loading.
+  // Solo mode only sees WANT_TO_WATCH rows (mood-picks sends just those; seen and hidden titles
+  // are excluded from the picks), so a listed pick always shows as on the watchlist (with its rating, if it has one).
   const entryFor = (p: { id: number; mediaType: "movie" | "tv" }) =>
     posterEntry(p.mediaType, watchlistEntry(p), pair ? myEntriesLoaded : !!data);
 
@@ -364,7 +368,7 @@ function WhatToWatch() {
         <Skeleton count={pickCount} label="Loading suggestions" />
       ) : picks.length === 0 && !isLoading ? (
         <EmptyState
-          icon="🎲"
+          icon={<Dices size={28} strokeWidth={1.75} aria-hidden="true" />}
           title="Nothing matches all of those"
           body="Try turning a mood off to widen the search."
         />

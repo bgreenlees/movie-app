@@ -1,5 +1,7 @@
 "use client";
 
+import { Clapperboard, ThumbsUp } from "lucide-react";
+
 import { useEffect, useRef, useState } from "react";
 import PosterCard, { POSTER_GRID } from "@/components/ui/PosterCard";
 import { posterEntry, yearMeta } from "@/lib/posterCard";
@@ -149,10 +151,10 @@ export default function MyMoviesPage() {
           onRetry={() => fetchEntries(activeTab)}
         />
       ) : activeTab === "rated" ? (
-        <RatedTab entries={entries} noun="movies" icon="👍" renderCard={renderCard} />
+        <RatedTab entries={entries} noun="movies" icon={<ThumbsUp size={28} strokeWidth={1.75} aria-hidden="true" />} renderCard={renderCard} />
       ) : entries.length === 0 ? (
         <EmptyState
-          icon="🎬"
+          icon={<Clapperboard size={28} strokeWidth={1.75} aria-hidden="true" />}
           title="Your watchlist is empty"
           body="Tap + under any poster to add it."
           action={{ label: "Browse Discover", href: "/search" }}
