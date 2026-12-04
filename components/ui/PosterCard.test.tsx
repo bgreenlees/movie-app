@@ -130,7 +130,8 @@ describe("Poster strip states (spec §3)", () => {
     const off = renderToStaticMarkup(<PosterStrip title="Heat" rating={null} inQueue={false} />);
     expect(off).toContain(STRIP_GROUP_DIVIDER);
     expect(STRIP_GROUP_DIVIDER).toContain("before:w-px");
-    expect(STRIP_GROUP_DIVIDER).toContain("before:bg-border");
+    expect(STRIP_GROUP_DIVIDER).toContain("before:bg-divider");
+    expect(STRIP_GROUP_DIVIDER).not.toContain("bg-border");
     expect(STRIP_GROUP_DIVIDER).toContain("before:inset-y-2.5");
     // On the watchlist the solid purple cell already stands apart
     const on = renderToStaticMarkup(<PosterStrip title="Heat" rating={null} inQueue />);
