@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 // Vitest has no "@/" alias, so map the component's imports by hand.
 const nav = vi.hoisted(() => ({ pathname: "/movie/1" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: () => {} }), usePathname: () => nav.pathname }));
-vi.mock("next/image", () => ({ default: (p: { src: string; alt: string; className?: string }) => <img src={p.src} alt={p.alt} className={p.className} /> }));
+vi.mock("next/image", () => ({ default: (p: { src: string; alt: string; className?: string }) => <i data-src={p.src} data-alt={p.alt} className={p.className} /> }));
 vi.mock("next/link", () => ({
   default: (p: { href: string; replace?: boolean; children: React.ReactNode; className?: string }) => (
     <a href={p.href} data-replace={p.replace ? "true" : undefined} className={p.className}>

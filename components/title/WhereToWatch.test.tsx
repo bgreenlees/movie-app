@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // Vitest has no "@/" alias, so map the component's imports by hand.
 vi.mock("@/lib/whereToWatch", () => import("../../lib/whereToWatch"));
-vi.mock("next/image", () => ({ default: (p: { src: string; alt: string }) => <img src={p.src} alt={p.alt} /> }));
+vi.mock("next/image", () => ({ default: (p: { src: string; alt: string }) => <i data-src={p.src} data-alt={p.alt} /> }));
 vi.mock("next/link", () => ({ default: (p: { href: string; children: React.ReactNode; className?: string }) => <a href={p.href} className={p.className}>{p.children}</a> }));
 
 import WhereToWatch from "./WhereToWatch";
@@ -38,7 +38,7 @@ describe("Where to watch states (#245 spec §3)", () => {
     expect(html).toMatch(/aria-expanded="false"/);
     expect(html).toContain("hidden");
     // Logos are decorative: the name is in the text
-    expect(html).toContain('alt=""');
+    expect(html).toContain('data-alt=""');
     // Nothing here is purple
     expect(html).not.toMatch(/accent/);
   });
