@@ -250,6 +250,31 @@ test("Rate page: the standard poster grid; rate from the strip, saved as seen an
   await expect(sheet).toBeHidden();
 });
 
+test("Title sheet: More like this swaps the title in place, and ✕ returns to the grid", async ({ page }) => {
+  await signIn(page, newTestEmail("morelike"));
+  await page.goto("/search");
+  const link = page.getByRole("link", { name: /^Stub Movie \d+: details$/ }).first();
+  const title = (await link.getAttribute("aria-label"))!.replace(/: details$/, "");
+  await link.click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+  const firstUrl = page.url();
+
+  // The stub recommends other stub movies; pick the first one
+  const more = sheet.locator("section", { has: page.getByRole("heading", { name: "More like this" }) });
+  const next = more.getByRole("link").first();
+  const nextTitle = (await next.innerText()).split("\n")[0].trim();
+  await next.click();
+  await expect(page).not.toHaveURL(firstUrl);
+  await expect(page).toHaveURL(/\/movie\/\d+$/);
+  await expect(sheet.getByRole("heading", { level: 1, name: nextTitle, exact: true })).toBeVisible();
+
+  // One ✕ goes back to the grid, not to the first title
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/search$/);
+});
+
 test("Title page: a direct link is a full page, signed out too, with Where to watch under the strip", async ({ page, browser }) => {
   await signIn(page, newTestEmail("title"));
   await page.goto("/search");

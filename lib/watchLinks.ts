@@ -13,20 +13,17 @@ export const WATCH_LINK_MODE: WatchLinkMode = "service-search";
 
 /**
  * Each service's search page, keyed by canonical TMDB provider ID (see lib/providers.ts). The
- * title is appended URL-encoded. Only services people commonly save; everything else falls back.
+ * title is appended URL-encoded. Only services whose search link was checked in a browser and lands
+ * on a search for the title (Netflix and Paramount+ ask you to sign in first, then search). Checked
+ * on 2026-12-04 and dropped, so they use the JustWatch page: Disney+ (404), Hulu (drops the query),
+ * HBO Max (403/404), Peacock (404).
  */
 export const SERVICE_SEARCH_URLS: Record<number, string> = {
   8: "https://www.netflix.com/search?q=", // Netflix
   9: "https://www.amazon.com/s?i=instant-video&k=", // Amazon Prime Video
   119: "https://www.amazon.com/s?i=instant-video&k=", // Amazon Prime Video (older ID)
-  337: "https://www.disneyplus.com/search?q=", // Disney+
-  15: "https://www.hulu.com/search?q=", // Hulu
-  1899: "https://play.hbomax.com/search?q=", // HBO Max
-  384: "https://play.hbomax.com/search?q=", // HBO Max (older ID)
   350: "https://tv.apple.com/search?term=", // Apple TV
   2303: "https://www.paramountplus.com/search/?q=", // Paramount+
-  386: "https://www.peacocktv.com/search?q=", // Peacock Premium
-  387: "https://www.peacocktv.com/search?q=", // Peacock Premium Plus
 };
 
 const FALLBACK_HOSTS = new Set(["www.themoviedb.org", "themoviedb.org", "www.justwatch.com", "justwatch.com"]);

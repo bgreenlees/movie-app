@@ -28,7 +28,7 @@ describe("Where to watch states (#245 spec §3)", () => {
   it("on one of mine: a Watch on button that opens in a new tab and says so", () => {
     const html = render({ flatrate: [p(1899, "HBO Max"), p(363, "TNT")], buy: [p(2, "Apple TV Store")], link: LINK }, [1899]);
     expect(html).toContain("Watch on HBO Max");
-    expect(html).toContain('href="https://play.hbomax.com/search?q=Barbie"');
+    expect(html).toContain(`href="${LINK}"`);
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain('aria-label="Watch Barbie on HBO Max (opens in a new tab)"');

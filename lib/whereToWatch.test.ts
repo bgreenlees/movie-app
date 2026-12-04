@@ -23,7 +23,7 @@ describe("buildWhereToWatch", () => {
     const m = buildWhereToWatch({ flatrate: [TNT, HBO, TBS, TRU], rent: [AMZ, APPLE], buy: [AMZ, APPLE, GOOGLE], link: LINK }, [1899], "Barbie");
     expect(m.state).toBe("yours");
     expect(names(m.watchOn)).toEqual(["HBO Max"]);
-    expect(m.watchOn[0].href).toBe("https://play.hbomax.com/search?q=Barbie");
+    expect(m.watchOn[0].href).toBe(LINK); // HBO Max's own search didn't work, so it opens the JustWatch page
     expect(names(m.alsoOn)).toEqual(["TNT", "TBS", "tru TV"]);
     expect(names(m.rentBuy)).toEqual(["Amazon Video", "Apple TV Store", "Google Play Movies"]);
     expect(m.rentBuyLabel).toBe("Rent or buy on");

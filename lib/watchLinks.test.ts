@@ -6,12 +6,16 @@ const JW = "https://www.themoviedb.org/movie/346698-barbie/watch?locale=US";
 describe("watchLink", () => {
   it("opens the service's own search for the title, URL-encoded", () => {
     expect(watchLink(8, "Barbie", JW)).toBe("https://www.netflix.com/search?q=Barbie");
-    expect(watchLink(1899, "Mad Max: Fury Road", JW)).toBe("https://play.hbomax.com/search?q=Mad%20Max%3A%20Fury%20Road");
+    expect(watchLink(9, "Mad Max: Fury Road", JW)).toBe("https://www.amazon.com/s?i=instant-video&k=Mad%20Max%3A%20Fury%20Road");
     expect(watchLink(350, "Spider-Man & Co", JW)).toBe("https://tv.apple.com/search?term=Spider-Man%20%26%20Co");
   });
 
   it("falls back to TMDB's JustWatch page for a service not in the map", () => {
     expect(watchLink(257, "Barbie", JW)).toBe(JW); // fuboTV
+  });
+
+  it("sends services whose search link didn't work to the JustWatch page (checked 2026-12-04)", () => {
+    for (const id of [337, 15, 1899, 384, 386, 387]) expect(watchLink(id, "Barbie", JW)).toBe(JW); // Disney+, Hulu, HBO Max, Peacock
   });
 
   it("falls back to a JustWatch search when TMDB sent no watch page", () => {
