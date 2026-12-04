@@ -1,49 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { justWatchSearchUrl, safeJustWatchUrl, SERVICE_SEARCH_URLS, watchLink } from "./watchLinks";
+import { watchLink } from "./watchLinks";
 
-const JW = "https://www.themoviedb.org/movie/346698-barbie/watch?locale=US";
+const NAMES = [
+  "Netflix", "Amazon Prime Video", "Apple TV", "Apple TV Store", "Disney Plus", "Hulu", "HBO Max", "Peacock", "Paramount+",
+  "fuboTV", "YouTube TV", "Sling TV", "Starz", "MGM+", "AMC+", "Tubi TV", "Pluto TV", "Crunchyroll", "Amazon Video",
+  "Google Play Movies", "YouTube", "Fandango At Home", "Microsoft Store", "The Roku Channel", "Something New",
+  "Max Amazon Channel", "Starz Apple TV Channel", "AMC+ Roku Premium Channel",
+];
 
 describe("watchLink", () => {
   it("opens the service's own search for the title, URL-encoded", () => {
-    expect(watchLink(8, "Barbie", JW)).toBe("https://www.netflix.com/search?q=Barbie");
-    expect(watchLink(9, "Mad Max: Fury Road", JW)).toBe("https://www.amazon.com/s?i=instant-video&k=Mad%20Max%3A%20Fury%20Road");
-    expect(watchLink(350, "Spider-Man & Co", JW)).toBe("https://tv.apple.com/search?term=Spider-Man%20%26%20Co");
+    expect(watchLink("Netflix", "Barbie")).toBe("https://www.netflix.com/search?q=Barbie");
+    expect(watchLink("Amazon Prime Video", "Mad Max: Fury Road")).toBe("https://www.amazon.com/s?i=instant-video&k=Mad%20Max%3A%20Fury%20Road");
+    expect(watchLink("Apple TV", "Spider-Man & Co")).toBe("https://tv.apple.com/search?term=Spider-Man%20%26%20Co");
+    expect(watchLink("Paramount+", "A/B?c=d#e")).toBe("https://www.paramountplus.com/search/?q=A%2FB%3Fc%3Dd%23e");
   });
 
-  it("falls back to TMDB's JustWatch page for a service not in the map", () => {
-    expect(watchLink(257, "Barbie", JW)).toBe(JW); // fuboTV
+  it("matches Paramount+ however TMDB spells it", () => {
+    expect(watchLink("Paramount Plus", "X")).toBe(watchLink("Paramount+", "X"));
   });
 
-  it("sends services whose search link didn't work to the JustWatch page (checked 2026-12-04)", () => {
-    for (const id of [337, 15, 1899, 384, 386, 387]) expect(watchLink(id, "Barbie", JW)).toBe(JW); // Disney+, Hulu, HBO Max, Peacock
+  it("maps add-on channels to the host app's search", () => {
+    expect(watchLink("Max Amazon Channel", "Barbie")).toBe(watchLink("Amazon Prime Video", "Barbie"));
+    expect(watchLink("Starz Apple TV Channel", "Barbie")).toBe("https://tv.apple.com/search?term=Barbie");
+    expect(watchLink("AMC+ Roku Premium Channel", "Barbie")).toBe("https://app.roku.com/search/Barbie");
   });
 
-  it("falls back to a JustWatch search when TMDB sent no watch page", () => {
-    expect(watchLink(257, "Dirty Hands", undefined)).toBe("https://www.justwatch.com/us/search?q=Dirty%20Hands");
+  it("returns no link for an unknown service or a channel with an unknown host", () => {
+    expect(watchLink("Something New", "Barbie")).toBeNull();
+    expect(watchLink("Disney Plus", "Barbie")).toBeNull();
+    expect(watchLink("Foo Mystery Channel", "Barbie")).toBeNull();
   });
 
-  it("sends every service to the JustWatch page in justwatch mode (the one-line switch)", () => {
-    expect(watchLink(8, "Barbie", JW, "justwatch")).toBe(JW);
-    expect(watchLink(8, "Barbie", null, "justwatch")).toBe(justWatchSearchUrl("Barbie"));
-  });
-
-  it("only maps https URLs", () => {
-    for (const url of Object.values(SERVICE_SEARCH_URLS)) expect(url).toMatch(/^https:\/\//);
-  });
-});
-
-describe("safeJustWatchUrl", () => {
-  it("keeps https links to TMDB or JustWatch", () => {
-    expect(safeJustWatchUrl(JW)).toBe(JW);
-    expect(safeJustWatchUrl("https://www.justwatch.com/us/movie/barbie")).toBe("https://www.justwatch.com/us/movie/barbie");
-  });
-
-  it("drops anything else", () => {
-    expect(safeJustWatchUrl("javascript:alert(1)")).toBeNull();
-    expect(safeJustWatchUrl("http://www.themoviedb.org/movie/1/watch")).toBeNull();
-    expect(safeJustWatchUrl("https://evil.example/watch")).toBeNull();
-    expect(safeJustWatchUrl("https://www.themoviedb.org.evil.example/x")).toBeNull();
-    expect(safeJustWatchUrl("not a url")).toBeNull();
-    expect(safeJustWatchUrl(null)).toBeNull();
+  it("never points at themoviedb.org or justwatch.com, and is always https", () => {
+    for (const name of NAMES) {
+      const url = watchLink(name, "Barbie");
+      if (url) {
+        expect(url).toMatch(/^https:\/\//);
+        expect(url).not.toMatch(/themoviedb\.org|justwatch\.com/i);
+      }
+    }
   });
 });

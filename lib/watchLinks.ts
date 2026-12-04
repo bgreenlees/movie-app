@@ -1,63 +1,56 @@
-// Where a "Watch on {service}" button goes (#245, spec §3 "Where the buttons go").
+// Where a "Watch on {service}" button goes (#254).
 //
-// TMDB gives no link to a title on a service, only one JustWatch-powered watch page per title
-// (`results.US.link`). So a button opens the service's own search for the title (on phones this
-// usually opens the service's app), and any service not in the map below falls back to that page.
+// A button opens the service itself, on a search for the title (on phones an https link usually
+// opens the app if it's installed). We never send people to TMDB or JustWatch. A service we have
+// no working link for is shown as a plain label, not a link.
 //
-// The owner isn't sure about the service searches yet. To send every button to the JustWatch
-// page instead, change WATCH_LINK_MODE to "justwatch". Nothing else needs to change.
+// Every URL below was opened in a real browser on 2026-12-04 with the title "Barbie" (results are
+// listed in the PR for #254). Services that 404, block the request, or ignore the search term
+// (Disney+, Hulu, HBO Max, fuboTV, YouTube TV, Sling, AMC+, Pluto TV, Starz, MGM+, Crunchyroll,
+// Microsoft, Fandango at Home) are deliberately left out, so they render as plain labels.
 
-export type WatchLinkMode = "service-search" | "justwatch";
-
-export const WATCH_LINK_MODE: WatchLinkMode = "service-search";
-
-/**
- * Each service's search page, keyed by canonical TMDB provider ID (see lib/providers.ts). The
- * title is appended URL-encoded. Only services whose search link was checked in a browser and lands
- * on a search for the title (Netflix and Paramount+ ask you to sign in first, then search). Checked
- * on 2026-12-04 and dropped, so they use the JustWatch page: Disney+ (404), Hulu (drops the query),
- * HBO Max (403/404), Peacock (404).
- */
-export const SERVICE_SEARCH_URLS: Record<number, string> = {
-  8: "https://www.netflix.com/search?q=", // Netflix
-  9: "https://www.amazon.com/s?i=instant-video&k=", // Amazon Prime Video
-  119: "https://www.amazon.com/s?i=instant-video&k=", // Amazon Prime Video (older ID)
-  350: "https://tv.apple.com/search?term=", // Apple TV
-  2303: "https://www.paramountplus.com/search/?q=", // Paramount+
+/** Search URL per service, keyed by a normalised service name. The title is appended URL-encoded. */
+const SEARCH_URLS: Record<string, string> = {
+  netflix: "https://www.netflix.com/search?q=", // asks you to sign in, then searches
+  amazonprimevideo: "https://www.amazon.com/s?i=instant-video&k=",
+  primevideo: "https://www.amazon.com/s?i=instant-video&k=",
+  amazonvideo: "https://www.amazon.com/s?i=instant-video&k=",
+  appletv: "https://tv.apple.com/search?term=",
+  appletvplus: "https://tv.apple.com/search?term=",
+  appletvstore: "https://tv.apple.com/search?term=",
+  peacock: "https://www.peacocktv.com/watch/search?q=", // asks you to sign in, then searches
+  peacockpremium: "https://www.peacocktv.com/watch/search?q=",
+  paramountplus: "https://www.paramountplus.com/search/?q=",
+  tubi: "https://tubitv.com/search/",
+  tubitv: "https://tubitv.com/search/",
+  googleplaymovies: "https://play.google.com/store/search?c=movies&q=",
+  youtube: "https://www.youtube.com/results?search_query=",
+  roku: "https://app.roku.com/search/",
+  therokuchannel: "https://app.roku.com/search/",
 };
 
-const FALLBACK_HOSTS = new Set(["www.themoviedb.org", "themoviedb.org", "www.justwatch.com", "justwatch.com"]);
+// Add-on channels open the app that sells them.
+const CHANNEL_HOSTS: Array<[RegExp, string]> = [
+  [/\bamazon\b/i, "amazonprimevideo"],
+  [/\bapple\s*tv\b/i, "appletv"],
+  [/\broku\b/i, "roku"],
+];
+
+/** "Paramount+" and "Paramount Plus" both become "paramountplus". */
+function key(name: string): string {
+  return name.toLowerCase().replace(/\s*\+/g, "plus").replace(/[^a-z0-9]+/g, "");
+}
 
 /**
- * TMDB's watch page for the title, if it's a plain https link to TMDB or JustWatch. The value
- * comes from an outside API, so anything else (another host, javascript:) is dropped.
+ * The service's own search page for the title, or null when we have no link that works (the
+ * caller then shows a plain label). Add-on channels ("HBO Max Amazon Channel") open the host app.
  */
-export function safeJustWatchUrl(link: string | null | undefined): string | null {
-  if (!link) return null;
-  try {
-    const url = new URL(link);
-    return url.protocol === "https:" && FALLBACK_HOSTS.has(url.hostname) ? url.toString() : null;
-  } catch {
-    return null;
+export function watchLink(name: string, title: string): string | null {
+  const trimmed = name.trim();
+  let search = SEARCH_URLS[key(trimmed)];
+  if (!search && /\bchannel$/i.test(trimmed)) {
+    const host = CHANNEL_HOSTS.find(([re]) => re.test(trimmed));
+    if (host) search = SEARCH_URLS[host[1]];
   }
-}
-
-/** JustWatch's own search, for when TMDB sent no watch page. */
-export function justWatchSearchUrl(title: string): string {
-  return `https://www.justwatch.com/us/search?q=${encodeURIComponent(title)}`;
-}
-
-/**
- * The link for one provider: its search for the title when we know it (and the mode allows),
- * otherwise TMDB's JustWatch page, otherwise a JustWatch search. Always an https URL.
- */
-export function watchLink(
-  providerId: number,
-  title: string,
-  justWatchLink: string | null | undefined,
-  mode: WatchLinkMode = WATCH_LINK_MODE
-): string {
-  const search = SERVICE_SEARCH_URLS[providerId];
-  if (mode === "service-search" && search) return `${search}${encodeURIComponent(title)}`;
-  return safeJustWatchUrl(justWatchLink) ?? justWatchSearchUrl(title);
+  return search ? `${search}${encodeURIComponent(title)}` : null;
 }

@@ -50,7 +50,7 @@ function data(over: Partial<TitlePageData> = {}): TitlePageData {
     tagline: "She's everything.",
     overview: "Barbie and Ken…",
     credits: [{ label: "Director", value: "Greta Gerwig" }],
-    where: buildWhereToWatch({ flatrate: [{ provider_id: 1899, provider_name: "HBO Max", logo_path: "/h.png" }] }, [1899], "Barbie"),
+    where: buildWhereToWatch({ flatrate: [{ provider_id: 8, provider_name: "Netflix", logo_path: "/h.png" }] }, [8], "Barbie"),
     cast: [],
     similar: [{ id: 2, title: "Oppenheimer", href: "/movie/2", posterPath: null, meta: "2023 · Movie" }],
     ...over,
@@ -71,7 +71,7 @@ describe("TitlePage: one component, sheet or page (#245 spec §1)", () => {
   it("shows the same content in the same order both ways", () => {
     for (const variant of ["page", "sheet"] as const) {
       const html = render(variant);
-      order(html, ['id="detail-title"', "Your rating for Barbie", "Watch on HBO Max", "She&#x27;s everything.", "Barbie and Ken", "Greta Gerwig", "Share"]);
+      order(html, ['id="detail-title"', "Your rating for Barbie", "Watch on Netflix", "She&#x27;s everything.", "Barbie and Ken", "Greta Gerwig", "Share"]);
       expect(html).toContain(`data-variant="${variant}"`);
     }
   });

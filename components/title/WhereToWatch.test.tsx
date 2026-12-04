@@ -24,14 +24,24 @@ function render(us: Parameters<typeof buildWhereToWatch>[0], mine: number[], opt
   );
 }
 
+describe("a service with no working link (#254)", () => {
+  it("is a plain label, not a link", () => {
+    const html = render({ flatrate: [p(1899, "HBO Max")], link: LINK }, [1899]);
+    expect(html).toContain("On HBO Max");
+    expect(html).not.toContain("<a ");
+    expect(html).not.toContain("themoviedb.org");
+  });
+});
+
 describe("Where to watch states (#245 spec §3)", () => {
   it("on one of mine: a Watch on button that opens in a new tab and says so", () => {
-    const html = render({ flatrate: [p(1899, "HBO Max"), p(363, "TNT")], buy: [p(2, "Apple TV Store")], link: LINK }, [1899]);
-    expect(html).toContain("Watch on HBO Max");
-    expect(html).toContain(`href="${LINK}"`);
+    const html = render({ flatrate: [p(8, "Netflix"), p(363, "TNT")], buy: [p(2, "Apple TV Store")], link: LINK }, [8]);
+    expect(html).toContain("Watch on Netflix");
+    expect(html).toContain('href="https://www.netflix.com/search?q=Barbie"');
+    expect(html).not.toContain("themoviedb.org");
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
-    expect(html).toContain('aria-label="Watch Barbie on HBO Max (opens in a new tab)"');
+    expect(html).toContain('aria-label="Watch Barbie on Netflix (opens in a new tab)"');
     // Others and rent/buy start collapsed
     expect(html).toContain("Also on TNT");
     expect(html).toContain("Buy on Apple TV Store");
@@ -44,7 +54,7 @@ describe("Where to watch states (#245 spec §3)", () => {
   });
 
   it("on several of mine: two buttons", () => {
-    const html = render({ flatrate: [p(257, "fuboTV"), p(1899, "HBO Max")] }, [257, 1899]);
+    const html = render({ flatrate: [p(8, "Netflix"), p(9, "Amazon Prime Video")] }, [8, 9]);
     expect(html.match(/Watch on /g)).toHaveLength(2);
   });
 

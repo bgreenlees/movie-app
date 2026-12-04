@@ -291,7 +291,10 @@ test("Title page: a direct link is a full page, signed out too, with Where to wa
   await expect(strip.getByRole("button", { name: "Love", exact: true })).toHaveAttribute("aria-pressed", "true");
   // The stub streams every title on "Stub Stream", which this user hasn't saved
   await expect(page.getByText("Streaming on:")).toBeVisible();
-  await expect(page.getByRole("link", { name: `Watch ${title} on Stub Stream (opens in a new tab)` })).toHaveAttribute("target", "_blank");
+  // An unknown service is a plain label, never a link to TMDB or JustWatch (#254).
+  await expect(page.getByText("Stub Stream").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: `Watch ${title} on Stub Stream (opens in a new tab)` })).toHaveCount(0);
+  await expect(page.locator('a[href*="themoviedb.org"], a[href*="justwatch.com"]')).toHaveCount(0);
   await expect(page.getByText("Streaming data from JustWatch")).toBeVisible();
 
   // Signed out: the same page, with "Sign in to add" in place of the strip
