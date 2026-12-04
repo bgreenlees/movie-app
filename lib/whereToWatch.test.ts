@@ -23,7 +23,8 @@ describe("buildWhereToWatch", () => {
     const m = buildWhereToWatch({ flatrate: [TNT, HBO, TBS, TRU], rent: [AMZ, APPLE], buy: [AMZ, APPLE, GOOGLE], link: LINK }, [1899], "Barbie");
     expect(m.state).toBe("yours");
     expect(names(m.watchOn)).toEqual(["HBO Max"]);
-    expect(m.watchOn[0].href).toBe(LINK); // HBO Max's own search didn't work, so it opens the JustWatch page
+    expect(m.watchOn[0].href).toBeNull(); // no working HBO Max link, so a plain label
+    expect(m.rentBuy.map((x) => x.href)).toEqual([expect.stringContaining("amazon.com"), expect.stringContaining("tv.apple.com"), expect.stringContaining("play.google.com")]);
     expect(names(m.alsoOn)).toEqual(["TNT", "TBS", "tru TV"]);
     expect(names(m.rentBuy)).toEqual(["Amazon Video", "Apple TV Store", "Google Play Movies"]);
     expect(m.rentBuyLabel).toBe("Rent or buy on");
@@ -86,9 +87,9 @@ describe("buildWhereToWatch", () => {
     expect(buildWhereToWatch({}, [8], "X").state).toBe("none");
   });
 
-  it("links unknown services to TMDB's JustWatch page", () => {
+  it("gives an unknown service no link at all, never TMDB's page", () => {
     const m = buildWhereToWatch({ flatrate: [FUBO], link: LINK }, [257], "X");
-    expect(m.watchOn[0].href).toBe(LINK);
+    expect(m.watchOn[0].href).toBeNull();
   });
 });
 

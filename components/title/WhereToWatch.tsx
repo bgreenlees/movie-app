@@ -23,15 +23,25 @@ function Logo({ provider, size, className = "" }: { provider: WatchProvider; siz
   return <Image src={`${LOGO_BASE}${provider.logoPath}`} alt="" width={size} height={size} className={`shrink-0 ${className}`} />;
 }
 
-/** "Watch on HBO Max ↗": one of my services, a big button (#245 spec §3). */
+/** "Watch on HBO Max ↗": one of my services, a big button (#245 spec §3). No working link: a plain label (#254). */
 function WatchOnButton({ provider, title }: { provider: WatchProvider; title: string }) {
+  const box =
+    "flex h-12 w-full items-center gap-3 rounded-control border border-border bg-surface-2 pl-2.5 pr-3.5 text-[15px] font-bold text-text sm:w-auto sm:min-w-60";
+  if (!provider.href) {
+    return (
+      <div className={box}>
+        <Logo provider={provider} size={28} className="rounded-[7px]" />
+        <span className="min-w-0 flex-1 truncate">On {provider.name}</span>
+      </div>
+    );
+  }
   return (
     <a
       href={provider.href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Watch ${title} on ${provider.name} (opens in a new tab)`}
-      className="flex h-12 w-full items-center gap-3 rounded-control border border-border bg-surface-2 pl-2.5 pr-3.5 text-[15px] font-bold text-text transition-colors duration-150 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:w-auto sm:min-w-60"
+      className={`${box} transition-colors duration-150 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
     >
       <Logo provider={provider} size={28} className="rounded-[7px]" />
       <span className="min-w-0 flex-1 truncate">Watch on {provider.name}</span>
@@ -43,6 +53,18 @@ function WatchOnButton({ provider, title }: { provider: WatchProvider; title: st
 /** A quiet provider chip: streaming elsewhere, or inside an opened "Also on" / rent-or-buy list. */
 function ProviderChip({ provider, title, showKind }: { provider: WatchProvider; title: string; showKind?: boolean }) {
   const verb = provider.kind === "Stream" ? "Watch" : provider.kind === "Buy" ? "Buy" : provider.kind === "Rent" ? "Rent" : "Rent or buy";
+  const kind = showKind && <span className="text-meta font-normal text-muted">{provider.kind}</span>;
+  if (!provider.href) {
+    return (
+      <li>
+        <span className="inline-flex h-11 items-center gap-2 rounded-control border border-border px-3 text-sm font-bold text-text">
+          <Logo provider={provider} size={24} className="rounded-chip" />
+          {provider.name}
+          {kind}
+        </span>
+      </li>
+    );
+  }
   return (
     <li>
       <a
@@ -54,7 +76,7 @@ function ProviderChip({ provider, title, showKind }: { provider: WatchProvider; 
       >
         <Logo provider={provider} size={24} className="rounded-chip" />
         {provider.name}
-        {showKind && <span className="text-meta font-normal text-muted">{provider.kind}</span>}
+        {kind}
         <ExternalLink size={14} strokeWidth={2} aria-hidden="true" className="text-muted" />
       </a>
     </li>

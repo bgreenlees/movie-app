@@ -12,8 +12,8 @@ export interface WatchProvider {
   /** "Stream", "Rent", "Buy" or "Rent or buy". */
   kind: string;
   yours: boolean;
-  /** Where its button or chip goes (lib/watchLinks.ts). */
-  href: string;
+  /** Where its button or chip goes (lib/watchLinks.ts); null = no working link, show a plain label. */
+  href: string | null;
 }
 
 export type WhereToWatchState =
@@ -110,7 +110,7 @@ export function buildWhereToWatch(
       if (o.kind === "Stream") seen.kind = "Stream";
       continue;
     }
-    byName.set(key, { id: o.id, name, logoPath: o.logoPath, kind: o.kind, yours: o.yours, href: watchLink(o.id, title, us?.link) });
+    byName.set(key, { id: o.id, name, logoPath: o.logoPath, kind: o.kind, yours: o.yours, href: watchLink(name, title) });
   }
   const all = [...byName.values()];
 
