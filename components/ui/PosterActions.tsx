@@ -7,12 +7,38 @@ import { RATING_OPTIONS } from "@/components/ui/ratingOptions";
 import { nextRating, normalizeRating, type CardEntry, type RateKind } from "@/lib/detailRating";
 
 // The strip attached under every poster (docs/design/237-poster-actions/spec.md §5, direction c):
-//   [ 👎  👍  ♥ | + ]
+//   [ 👎  👍  ♥ │ + ]   (a hairline divider sets the ratings apart from Watchlist)
 // Colour only for a state: blue = liked, red = loved, text colour = didn't like, solid purple = on
 // your watchlist. A selected icon is also filled, so colour is never the only signal.
 
 const CELL =
   "flex items-center justify-center transition-[color,transform] duration-150 active:[&>svg]:scale-[0.88] motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-[3px] focus-visible:outline-focus";
+
+/**
+ * How the three ratings are set apart from Watchlist, so it's clear which buttons are ratings
+ * (style guide rule 17a). Today: a 1px hairline in the border token, inset from top and bottom,
+ * drawn on the Watchlist cell so no cell changes width. The owner may pick a different grouping;
+ * change it here and both strips follow.
+ */
+export const STRIP_GROUP_DIVIDER =
+  "relative before:pointer-events-none before:absolute before:inset-y-2.5 before:left-0 before:w-px before:bg-border";
+
+const VARIANTS = {
+  /** Under a grid poster: four equal cells, attached to the poster's bottom corners. */
+  grid: {
+    root: "grid h-11 grid-cols-[3fr_1fr] rounded-b-card bg-surface-2 touch-manipulation",
+    firstCell: "rounded-bl-card",
+    lastCell: "rounded-br-card",
+    icon: 20,
+  },
+  /** On the title page: full width (max 480px), a card of its own; the Watchlist cell shows its word. */
+  wide: {
+    root: "grid h-11 w-full max-w-[480px] grid-cols-[3fr_1.6fr] overflow-hidden rounded-card bg-surface-2 shadow-card touch-manipulation",
+    firstCell: "",
+    lastCell: "",
+    icon: 22,
+  },
+} as const;
 
 export interface PosterStripProps {
   title: string;
@@ -22,18 +48,22 @@ export interface PosterStripProps {
   disabled?: boolean;
   onRate?: (value: number) => void;
   onToggleWatchlist?: () => void;
+  /** "grid" under a poster (default), "wide" on the title page (#245 spec §2). */
+  variant?: keyof typeof VARIANTS;
 }
 
 /** The strip's look, with no state of its own (also the loading placeholder). */
-export function PosterStrip({ title, rating, inQueue, disabled = false, onRate, onToggleWatchlist }: PosterStripProps) {
+export function PosterStrip({ title, rating, inQueue, disabled = false, onRate, onToggleWatchlist, variant = "grid" }: PosterStripProps) {
+  const v = VARIANTS[variant];
+  const wide = variant === "wide";
   const current = disabled ? 0 : normalizeRating(rating);
   const queued = !disabled && inQueue;
   const off = disabled ? "cursor-default opacity-60" : "cursor-pointer";
   const watchlistLabel = queued ? `Remove ${title} from your watchlist` : `Add ${title} to your watchlist`;
 
   return (
-    <div className="grid h-11 grid-cols-4 rounded-b-card bg-surface-2 touch-manipulation">
-      <div role="group" aria-label={`Your rating for ${title}`} className="col-span-3 grid grid-cols-3">
+    <div className={v.root}>
+      <div role="group" aria-label={`Your rating for ${title}`} className="grid grid-cols-3">
         {RATING_OPTIONS.map(({ value, label, Icon, on }) => {
           const selected = current === value;
           return (
@@ -45,11 +75,11 @@ export function PosterStrip({ title, rating, inQueue, disabled = false, onRate, 
               title={label}
               aria-disabled={disabled || undefined}
               onClick={disabled ? undefined : () => onRate?.(value)}
-              className={`${CELL} ${off} ${value === 1 ? "rounded-bl-card" : ""} ${
+              className={`${CELL} ${off} ${value === 1 ? v.firstCell : ""} ${
                 selected ? on : "text-muted hover:text-text"
               }`}
             >
-              <Icon size={20} strokeWidth={2} fill={selected ? "currentColor" : "none"} aria-hidden="true" />
+              <Icon size={v.icon} strokeWidth={2} fill={selected ? "currentColor" : "none"} aria-hidden="true" />
             </button>
           );
         })}
@@ -57,19 +87,22 @@ export function PosterStrip({ title, rating, inQueue, disabled = false, onRate, 
       <button
         type="button"
         aria-pressed={queued}
-        aria-label={watchlistLabel}
+        // On the grid the cell is icon-only, so it needs a name. On the title page its visible word is
+        // the name (WCAG 2.5.3), and the title adds the full sentence for mouse users.
+        aria-label={wide ? undefined : watchlistLabel}
         title={watchlistLabel}
         aria-disabled={disabled || undefined}
         onClick={disabled ? undefined : onToggleWatchlist}
-        className={`${CELL} ${off} rounded-br-card ${
-          queued ? "bg-accent text-white hover:bg-accent-hover" : "text-muted hover:text-text"
+        className={`${CELL} ${off} ${v.lastCell} ${wide ? "gap-2 text-[15px] font-bold" : ""} ${
+          queued ? "bg-accent text-white hover:bg-accent-hover" : `${STRIP_GROUP_DIVIDER} ${wide ? "text-text" : "text-muted hover:text-text"}`
         }`}
       >
         {queued ? (
-          <Check size={20} strokeWidth={2.5} aria-hidden="true" />
+          <Check size={v.icon} strokeWidth={2.5} aria-hidden="true" />
         ) : (
-          <Plus size={20} strokeWidth={2} aria-hidden="true" />
+          <Plus size={v.icon} strokeWidth={2} aria-hidden="true" />
         )}
+        {wide && <span>{queued ? "On watchlist" : "Watchlist"}</span>}
       </button>
     </div>
   );

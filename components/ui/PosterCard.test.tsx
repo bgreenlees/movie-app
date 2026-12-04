@@ -1,20 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-// Vitest has no "@/" alias, so map the component's imports by hand. The detail
-// modals fetch on open and are never open in a static render.
+// Vitest has no "@/" alias, so map the component's imports by hand.
 vi.mock("@/lib/posterCard", () => import("../../lib/posterCard"));
 vi.mock("@/lib/tmdbImages", () => import("../../lib/tmdbImages"));
 vi.mock("@/lib/detailRating", () => import("../../lib/detailRating"));
 vi.mock("@/components/ui/PosterActions", () => import("./PosterActions"));
 vi.mock("@/components/ui/ratingOptions", () => import("./ratingOptions"));
 vi.mock("@/components/detail/useEntryActions", () => import("../detail/useEntryActions"));
-vi.mock("@/components/movies/MovieDetailModal", () => ({ default: () => null }));
-vi.mock("@/components/tv/TVShowDetailModal", () => ({ default: () => null }));
+vi.mock("@/components/ui/TrailerBand", () => import("./TrailerBand"));
+vi.mock("@/lib/titleEvents", () => import("../../lib/titleEvents"));
 vi.mock("react-hot-toast", () => ({ default: Object.assign(() => {}, { error: () => {}, dismiss: () => {} }) }));
 
 import PosterCard from "./PosterCard";
-import { PosterStrip, entryKey } from "./PosterActions";
+import { PosterStrip, STRIP_GROUP_DIVIDER, entryKey } from "./PosterActions";
 import type { CardEntry } from "../../lib/detailRating";
 
 const noop = () => {};
@@ -122,9 +121,48 @@ describe("Poster strip states (spec §3)", () => {
 
   it("uses 44px-tall cells, an inset focus ring and touch-action: manipulation", () => {
     const html = renderToStaticMarkup(<PosterStrip title="Heat" rating={null} inQueue={false} />);
-    expect(html).toContain("h-11 grid-cols-4");
+    expect(html).toContain("h-11 grid-cols-[3fr_1fr]");
     expect(html).toContain("touch-manipulation");
     expect(html).toContain("focus-visible:-outline-offset-[3px]");
+  });
+
+  it("sets the ratings apart from Watchlist with a hairline divider (owner, #245)", () => {
+    const off = renderToStaticMarkup(<PosterStrip title="Heat" rating={null} inQueue={false} />);
+    expect(off).toContain(STRIP_GROUP_DIVIDER);
+    expect(STRIP_GROUP_DIVIDER).toContain("before:w-px");
+    expect(STRIP_GROUP_DIVIDER).toContain("before:bg-border");
+    expect(STRIP_GROUP_DIVIDER).toContain("before:inset-y-2.5");
+    // On the watchlist the solid purple cell already stands apart
+    const on = renderToStaticMarkup(<PosterStrip title="Heat" rating={null} inQueue />);
+    expect(on).not.toContain("before:w-px");
+  });
+});
+
+describe("Wide strip on the title page (#245 spec §2)", () => {
+  it("is full width up to 480px with 22px icons, and the Watchlist cell carries its word", () => {
+    const html = renderToStaticMarkup(<PosterStrip variant="wide" title="Heat" rating={null} inQueue={false} />);
+    expect(html).toContain("grid-cols-[3fr_1.6fr]");
+    expect(html).toContain("max-w-[480px]");
+    expect(html).toContain('width="22"');
+    expect(html).toContain(">Watchlist</span>");
+    expect(html).toContain(STRIP_GROUP_DIVIDER);
+    // The visible word is the button's name; the title has the full sentence
+    expect(html).toContain('title="Add Heat to your watchlist"');
+    expect(html).not.toContain('aria-label="Add Heat to your watchlist"');
+  });
+
+  it("on watchlist: solid purple with a check and 'On watchlist'", () => {
+    const html = renderToStaticMarkup(<PosterStrip variant="wide" title="Heat" rating={3} inQueue />);
+    expect(html).toContain(">On watchlist</span>");
+    expect(html).toContain("bg-accent text-white");
+    expect(html).toContain('aria-pressed="true"');
+  });
+
+  it("while loading: disabled and dimmed", () => {
+    const html = renderToStaticMarkup(<PosterStrip variant="wide" title="Heat" rating={2} inQueue disabled />);
+    expect(html).toContain("opacity-60");
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).not.toContain("bg-accent");
   });
 });
 

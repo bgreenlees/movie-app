@@ -4,6 +4,7 @@ import { loginUrlWithCallback } from "@/lib/callbackUrl";
 import { NextResponse, type NextRequest } from "next/server";
 import { contentSecurityPolicy, cspHeaderName, cspMode, generateNonce } from "@/lib/securityHeaders";
 import { themeScriptHashSource } from "@/lib/themeScript";
+import { blocksTitleSheet } from "@/lib/titleSheetRoute";
 
 const { auth } = NextAuth(authConfig);
 
@@ -26,6 +27,8 @@ async function pageCsp(req: NextRequest) {
   requestHeaders.delete("content-security-policy");
   requestHeaders.delete("content-security-policy-report-only");
   requestHeaders.set(name, value);
+  // Only open the title sheet where there's a grid behind it (lib/titleSheetRoute.ts).
+  if (blocksTitleSheet(req.nextUrl.pathname, req.headers.get("next-url"))) requestHeaders.delete("next-url");
   return { name, value, requestHeaders };
 }
 

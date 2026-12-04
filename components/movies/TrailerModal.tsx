@@ -43,20 +43,27 @@ export default function TrailerModal({ movieId, movieTitle, mediaType = "movie",
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    if (movieId) {
-      document.addEventListener("keydown", handleEscape);
-      document.body.style.overflow = "hidden";
-    }
+    if (!movieId) return;
+    // Put back whatever was there: the title sheet underneath may have locked scrolling too.
+    const { overflow } = document.body.style;
+    document.addEventListener("keydown", handleEscape);
+    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "unset";
+      document.body.style.overflow = overflow;
     };
   }, [movieId, onClose]);
 
   if (!movieId) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${movieTitle} trailer`}
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+      onClick={onClose}
+    >
       <div className="absolute inset-0 bg-black/80" />
       <div
         className="relative w-full max-w-4xl rounded-lg overflow-hidden shadow-2xl"

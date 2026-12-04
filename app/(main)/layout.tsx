@@ -3,8 +3,11 @@ import BottomTabBar from "@/components/layout/BottomTabBar";
 
 export default function MainLayout({
   children,
+  sheet,
 }: {
   children: React.ReactNode;
+  /** A title page over the grid when a poster is tapped (@sheet, #245). */
+  sheet: React.ReactNode;
 }) {
   return (
     <div className="min-h-screen" style={{ backgroundColor: "var(--secondary-bg)" }}>
@@ -14,6 +17,7 @@ export default function MainLayout({
         {children}
       </main>
       <BottomTabBar />
+      {sheet}
     </div>
   );
 }

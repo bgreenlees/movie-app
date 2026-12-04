@@ -10,6 +10,8 @@ interface ShareButtonProps {
   text?: string;
   variant?: "icon" | "button";
   className?: string;
+  /** Replaces the default share icon. */
+  icon?: React.ReactNode;
 }
 
 function resolveUrl(url?: string): string {
@@ -18,7 +20,7 @@ function resolveUrl(url?: string): string {
   return url.startsWith("http") ? url : `${window.location.origin}${url}`;
 }
 
-export default function ShareButton({ url, title, text, variant = "button", className }: ShareButtonProps) {
+export default function ShareButton({ url, title, text, variant = "button", className, icon }: ShareButtonProps) {
   const [justCopied, setJustCopied] = useState(false);
 
   const handleShare = async (e: React.MouseEvent) => {
@@ -44,7 +46,7 @@ export default function ShareButton({ url, title, text, variant = "button", clas
     }
   };
 
-  const shareIcon = (
+  const shareIcon = icon ?? (
     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342a3 3 0 100 2.316m0-2.316a3 3 0 110-2.316m0 2.316l6.632 3.316m-6.632-5.632l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 8.632a3 3 0 105.367 2.684 3 3 0 00-5.367-2.684z" />
     </svg>
@@ -66,6 +68,7 @@ export default function ShareButton({ url, title, text, variant = "button", clas
 
   return (
     <button
+      type="button"
       onClick={handleShare}
       className={
         className ??

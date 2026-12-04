@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { ProviderOption } from "@/lib/detailView";
 
 function Shelf({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -8,39 +7,6 @@ function Shelf({ title, children }: { title: string; children: React.ReactNode }
       <h2 className="text-h2 text-text">{title}</h2>
       {children}
     </section>
-  );
-}
-
-export function WhereToWatch({ providers }: { providers: ProviderOption[] }) {
-  if (providers.length === 0) return null;
-  return (
-    <Shelf title="Where to watch">
-      <ul className="flex flex-wrap gap-3">
-        {providers.map((p) => (
-          <li
-            key={p.id}
-            className={`flex items-center gap-3 rounded-card border bg-surface py-2.5 pl-2.5 pr-4 ${
-              p.yours ? "border-accent" : "border-border"
-            }`}
-          >
-            {p.logoPath ? (
-              <Image src={`https://image.tmdb.org/t/p/w92${p.logoPath}`} alt="" width={40} height={40} className="rounded-control" />
-            ) : (
-              <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-control bg-surface-2 font-bold text-text">
-                {p.name.charAt(0)}
-              </span>
-            )}
-            <span className="flex flex-col leading-[18px]">
-              <span className="text-sm font-bold text-text">{p.name}</span>
-              <span className="text-meta text-muted">
-                {p.kind}
-                {p.yours && <span className="text-accent-text"> · Your service</span>}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Shelf>
   );
 }
 
@@ -95,14 +61,15 @@ export interface SimilarItem {
   meta: string;
 }
 
-export function MoreLikeThis({ items }: { items: SimilarItem[] }) {
+/** `replace`: in the sheet, a tap swaps the title in place, so close still returns to the grid. */
+export function MoreLikeThis({ items, replace = false }: { items: SimilarItem[]; replace?: boolean }) {
   if (items.length === 0) return null;
   return (
     <Shelf title="More like this">
       <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-4 sm:px-0 lg:grid lg:grid-cols-7 lg:overflow-visible lg:pb-0">
         {items.map((item) => (
           <li key={item.id} className="w-32 shrink-0 snap-start sm:w-36 lg:w-auto lg:min-w-0 lg:nth-[n+8]:hidden">
-            <Link href={item.href} className="group flex min-w-0 flex-col gap-2.5">
+            <Link href={item.href} replace={replace} prefetch={false} className="group flex min-w-0 flex-col gap-2.5">
               <span className="relative block aspect-[2/3] overflow-hidden rounded-card bg-surface-2 shadow-card">
                 {item.posterPath ? (
                   <Image

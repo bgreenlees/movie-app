@@ -104,6 +104,8 @@ interface TMDBWatchProvidersResponse {
       flatrate?: TMDBWatchProvider[];
       rent?: TMDBWatchProvider[];
       buy?: TMDBWatchProvider[];
+      /** TMDB's JustWatch-powered watch page for the title. */
+      link?: string;
     };
   };
 }
