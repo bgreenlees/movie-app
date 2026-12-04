@@ -30,6 +30,7 @@ export async function GET(
       tagline: data.tagline || null,
       overview: data.overview || null,
       poster_path: data.poster_path || null,
+      backdrop_path: data.backdrop_path || null,
       release_date: data.release_date || null,
       cast: (data.credits?.cast || []).slice(0, 8),
       crew: data.credits?.crew || [],

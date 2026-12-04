@@ -26,6 +26,7 @@ export async function GET(
       tagline: details.tagline,
       overview: details.overview,
       poster_path: details.poster_path,
+      backdrop_path: details.backdrop_path,
       status: details.status,
       first_air_date: details.first_air_date,
       last_air_date: details.last_air_date,

@@ -2,15 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { getPosterUrl } from "@/lib/tmdbImages";
 import { detailHref, type MediaType } from "@/lib/posterCard";
-import { Play } from "lucide-react";
 import PosterActions, { PosterStrip, entryKey } from "@/components/ui/PosterActions";
 import { RATING_OPTIONS } from "@/components/ui/ratingOptions";
 import type { CardEntry } from "@/lib/detailRating";
-import MovieDetailModal from "@/components/movies/MovieDetailModal";
-import TVShowDetailModal from "@/components/tv/TVShowDetailModal";
+import TrailerBand from "@/components/ui/TrailerBand";
+import { onTitleSaved } from "@/lib/titleEvents";
 
 export { POSTER_GRID_CLASS as POSTER_GRID } from "../../lib/posterGrid";
 
@@ -19,6 +18,7 @@ export interface PosterCardProps {
   mediaType: MediaType;
   title: string;
   posterPath: string | null;
+  /** Unused since the title page replaced the card (#245); kept so callers needn't change. */
   overview?: string;
   /** Muted line under the title: "2024 · Movie", "S2 · E3" … */
   meta?: string | null;
@@ -36,9 +36,9 @@ export interface PosterCardProps {
   /** Called after a strip tap saved (null: the row was removed). The page may update counts. */
   onSaved?: (entry: CardEntry | null) => void;
   /**
-   * Called after the card changed my lists, so the page can refresh its marks: when the card
-   * closes (some pages drop listed titles, which would unmount an open card), or straight away
-   * for a change saved after it closed (a toast's Undo).
+   * Called after the title page (opened from this poster, or any other copy of it) saved a change
+   * to my lists, so the page can refresh its marks. The title page is a sheet over the grid, not a
+   * child of this card, so refreshing straight away can't close it.
    */
   onChange?: () => void;
   /** Shows the Trailer band across the bottom of the poster. Omit when there is none. */
@@ -52,7 +52,6 @@ export default function PosterCard({
   mediaType,
   title,
   posterPath,
-  overview,
   meta,
   progress,
   statusChip,
@@ -63,39 +62,17 @@ export default function PosterCard({
   onTrailer,
   children,
 }: PosterCardProps) {
-  const [detailOpen, setDetailOpen] = useState(false);
-  const openRef = useRef(false);
-  const changed = useRef(false);
+  // Keep the latest onChange without re-subscribing on every render.
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+  useEffect(() => onTitleSaved(mediaType, id, () => onChangeRef.current?.()), [mediaType, id]);
 
-  function openDetail() {
-    openRef.current = true;
-    setDetailOpen(true);
-  }
-
-  function closeDetail() {
-    openRef.current = false;
-    setDetailOpen(false);
-    if (changed.current) {
-      changed.current = false;
-      onChange?.();
-    }
-  }
-
-  function handleChange() {
-    if (openRef.current) changed.current = true;
-    else onChange?.();
-  }
   const posterUrl = getPosterUrl(posterPath);
   const href = detailHref(mediaType, id);
   const chip = statusChip ? RATING_OPTIONS.find((o) => o.value === chipRating) : undefined;
   const pct = progress == null ? null : Math.round(progress * 100);
-
-  // A plain click opens the detail modal; new-tab clicks follow the real link.
-  function onPosterClick(e: MouseEvent) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    e.preventDefault();
-    openDetail();
-  }
 
   return (
     <article className="group/card flex min-w-0 flex-col gap-2.5">
@@ -104,7 +81,9 @@ export default function PosterCard({
           <Link
             href={href}
             prefetch={false}
-            onClick={onPosterClick}
+            // A plain tap shows the title page as a sheet over this grid (an intercepted route),
+            // so keep the grid's scroll position; new-tab clicks get the full page.
+            scroll={false}
             aria-label={`${title}: details`}
             className="absolute inset-0 select-none overflow-hidden rounded-t-card"
           >
@@ -133,20 +112,8 @@ export default function PosterCard({
             </span>
           )}
 
-          {/* Trailer band (spec §5 option 1a): a sibling of the poster link, not inside it. The
-              scrim and label are fixed black/white because they sit on the art, in either theme.
-              The label is 80% white (owner, #237): ≥ 5.3:1 on pure-white art under the scrim. */}
-          {onTrailer && (
-            <button
-              type="button"
-              onClick={onTrailer}
-              aria-label={`Watch the trailer for ${title}`}
-              className="absolute inset-x-0 bottom-0 z-[1] inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 border-t border-white/20 text-[13px] font-bold text-white/80 transition-colors duration-150 hover:text-white motion-reduce:transition-none before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:-z-[1] before:h-[72px] before:bg-[linear-gradient(to_top,rgb(0_0_0/0.72)_0,rgb(0_0_0/0.66)_36px,transparent_72px)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
-            >
-              <Play size={14} strokeWidth={2} aria-hidden="true" />
-              Trailer
-            </button>
-          )}
+          {/* Trailer band (#237 spec §5 option 1a): a sibling of the poster link, not inside it. */}
+          {onTrailer && <TrailerBand title={title} onClick={onTrailer} />}
         </div>
 
         {entry === undefined ? (
@@ -165,12 +132,12 @@ export default function PosterCard({
 
       <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="truncate text-[15px] font-bold leading-5 text-text" title={title}>
-          {/* A second way to the info card (spec §4a). Out of the tab order: the poster link goes
+          {/* A second way to the title page (#237 spec §4a). Out of the tab order: the poster link goes
               to the same place. */}
           <Link
             href={href}
             prefetch={false}
-            onClick={onPosterClick}
+            scroll={false}
             tabIndex={-1}
             className="hover:underline underline-offset-4"
           >
@@ -190,25 +157,6 @@ export default function PosterCard({
         {children}
       </div>
 
-      {mediaType === "movie" ? (
-        <MovieDetailModal
-          movieId={detailOpen ? id : null}
-          movieTitle={title}
-          posterPath={posterPath}
-          overview={overview}
-          onClose={closeDetail}
-          onChange={handleChange}
-        />
-      ) : (
-        <TVShowDetailModal
-          tvId={detailOpen ? id : null}
-          tvName={title}
-          posterPath={posterPath}
-          overview={overview}
-          onClose={closeDetail}
-          onChange={handleChange}
-        />
-      )}
     </article>
   );
 }

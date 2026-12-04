@@ -1,4 +1,4 @@
-// Pure helpers for the movie/TV detail pages (hero meta line, where-to-watch shelf).
+// Pure helpers for the title page (hero meta line, provider list; Where to watch is lib/whereToWatch.ts).
 import { canonicalProviderId } from "./providers";
 
 /** 166 → "2h 46m", 45 → "45m". Null for missing or non-positive values. */
@@ -99,22 +99,4 @@ export function buildProviderOptions(
   }));
   options.sort((a, b) => a.rank - b.rank || a.order - b.order);
   return options.map((o) => o.option);
-}
-
-/** True for add-on channels sold through another store, e.g. "HBO Max Amazon Channel". */
-const isChannel = (p: ProviderOption) => /\bchannel$/i.test(p.name.trim());
-
-/**
- * The eyebrow above the title: "Movie · On Max". Picks the user's service if one streams it,
- * else the first streaming service, preferring direct services over add-on channels.
- */
-export function heroEyebrow(media: "movie" | "tv", providers: ProviderOption[]): string {
-  const label = media === "movie" ? "Movie" : "TV series";
-  const streams = providers.filter((p) => p.kind === "Stream");
-  const stream =
-    streams.find((p) => p.yours && !isChannel(p)) ??
-    streams.find((p) => p.yours) ??
-    streams.find((p) => !isChannel(p)) ??
-    streams[0];
-  return stream ? `${label} · On ${stream.name}` : label;
 }

@@ -4,7 +4,6 @@ import {
   formatRating,
   formatRuntime,
   genreList,
-  heroEyebrow,
   joinMeta,
   tvYearSpan,
   yearOf,
@@ -96,17 +95,3 @@ describe("buildProviderOptions", () => {
   });
 });
 
-describe("heroEyebrow", () => {
-  it("names the user's streaming service, else the first streaming one", () => {
-    const options = buildProviderOptions({ flatrate: [p(8, "Netflix"), p(1899, "Max")] }, [1899]);
-    expect(heroEyebrow("movie", options)).toBe("Movie · On Max");
-    expect(heroEyebrow("tv", buildProviderOptions({ flatrate: [p(8, "Netflix")] }))).toBe("TV series · On Netflix");
-  });
-  it("prefers a direct service over an add-on channel", () => {
-    const options = buildProviderOptions({ flatrate: [p(1825, "HBO Max Amazon Channel"), p(1899, "HBO Max")] });
-    expect(heroEyebrow("movie", options)).toBe("Movie · On HBO Max");
-  });
-  it("omits the service when nothing streams", () => {
-    expect(heroEyebrow("movie", buildProviderOptions({ rent: [p(2, "Apple TV")] }))).toBe("Movie");
-  });
-});

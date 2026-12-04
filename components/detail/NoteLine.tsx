@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Pencil } from "lucide-react";
 import { cleanNote } from "@/lib/detailRating";
 
 const MAX = 2000;
@@ -10,16 +11,16 @@ interface NoteLineProps {
   note: string | null;
   /** Saves the note ("" clears it). Rejects on failure. */
   onSave: (note: string) => Promise<void>;
-  /** Shown on the right of "Add a note" (the card's "Not for me"). */
+  /** Shown on the right of "Add a note", in the same row ("Not for me", "Share"). */
   aside?: React.ReactNode;
 }
 
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
 /**
- * The card's note (the `review` field), #184 option D: a quiet "Add a note" link until tapped,
- * a text box while editing (saves on blur and when the card closes), and a 2-line summary once
- * saved.
+ * The title page's note (the `review` field), #184 option D: a quiet "Add a note" link until
+ * tapped, a text box in place of the row while editing (saves on blur and when the page or sheet
+ * closes), and a 2-line summary above the row once saved. Nothing here is purple (#245 spec §4).
  */
 export default function NoteLine({ title, note, onSave, aside }: NoteLineProps) {
   const [editing, setEditing] = useState(false);
@@ -77,7 +78,7 @@ export default function NoteLine({ title, note, onSave, aside }: NoteLineProps) 
           <span aria-live="polite">
             {saveState === "saving" && "Saving…"}
             {saveState === "failed" && (
-              <button type="button" onClick={save} className="underline">
+              <button type="button" onClick={save} className="inline-flex h-11 items-center underline">
                 Couldn&apos;t save. Retry
               </button>
             )}
@@ -105,9 +106,9 @@ export default function NoteLine({ title, note, onSave, aside }: NoteLineProps) 
             className="flex w-full items-start gap-2 rounded-control border border-border bg-surface-2 px-3 py-2 text-left text-sm italic text-text"
           >
             <span className="line-clamp-2 flex-1">{saved}</span>
-            <span className="shrink-0 text-xs not-italic text-accent-text">Edit</span>
+            <span className="shrink-0 text-xs not-italic text-muted underline">Edit</span>
           </button>
-          {aside && <div className="mt-1 flex justify-end">{aside}</div>}
+          {aside && <div className="mt-1 flex flex-wrap items-center gap-x-4">{aside}</div>}
         </>
       ) : (
         <div className="flex flex-wrap items-center gap-x-4">
@@ -117,9 +118,9 @@ export default function NoteLine({ title, note, onSave, aside }: NoteLineProps) 
               setDraft("");
               setEditing(true);
             }}
-            className="inline-flex h-11 items-center gap-1.5 px-1 text-sm font-medium text-accent-text"
+            className="inline-flex h-11 items-center gap-1.5 px-1 text-sm font-medium text-muted hover:text-text"
           >
-            <span aria-hidden="true">✎</span>
+            <Pencil size={16} strokeWidth={2} aria-hidden="true" />
             Add a note
           </button>
           {aside}
