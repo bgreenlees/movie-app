@@ -69,7 +69,7 @@ export function MoreLikeThis({ items, replace = false }: { items: SimilarItem[];
       <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-4 sm:px-0 lg:grid lg:grid-cols-7 lg:overflow-visible lg:pb-0">
         {items.map((item) => (
           <li key={item.id} className="w-32 shrink-0 snap-start sm:w-36 lg:w-auto lg:min-w-0 lg:nth-[n+8]:hidden">
-            <Link href={item.href} replace={replace} className="group flex min-w-0 flex-col gap-2.5">
+            <Link href={item.href} replace={replace} prefetch={false} className="group flex min-w-0 flex-col gap-2.5">
               <span className="relative block aspect-[2/3] overflow-hidden rounded-card bg-surface-2 shadow-card">
                 {item.posterPath ? (
                   <Image
