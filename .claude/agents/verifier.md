@@ -14,6 +14,7 @@ You are the **Verifier** for What's Up Next. The Reviewer reads code; you **use 
 3. Use the Orca browser (`orca-cli` skill) to click through every "Done when" item at desktop (1440px) and mobile (390px) widths. Also check:
    - the empty, loading and error states
    - signed-out behaviour
+   - the contrast of thin lines, dividers and icons (at least 3:1) and of text (at least 4.5:1): measure it, don't just check it exists
    - that the browser console has no errors
 4. Take a screenshot of each item as evidence.
 

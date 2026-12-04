@@ -32,7 +32,7 @@ Shorthand: `#237` = `docs/design/237-poster-actions/`, `#245` = `docs/design/245
 
 16. **Every poster carries its strip: `[ 👎 👍 ♥ + ]`, attached under it.** You can rate or add a title right where you see it. See `#237/20-trailer-1a-scrim-390.jpg`.
 17. **The same order everywhere:** rating, then Watchlist, then Trailer, so you never hunt for a control.
-17a. **A thin divider separates the ratings from Watchlist: `[ 👎 👍 ♥ │ + ]`.** A 1px line in `--color-border`, inset from the top and bottom, on the grid strip and the title page's wide strip alike, so it's clear which buttons are ratings (a user couldn't tell). It doesn't change any cell's width or tap target. The grouping lives in one constant (`STRIP_GROUP_DIVIDER` in `components/ui/PosterActions.tsx`).
+17a. **A thin divider separates the ratings from Watchlist: `[ 👎 👍 ♥ │ + ]`.** A 1px line in `--color-divider` (#71717a: 3.4:1 on the dark strip, 4.1:1 on the light one; `--color-border` is far too faint for this), inset from the top and bottom, on the grid strip and the title page's wide strip alike, so it's clear which buttons are ratings (a user couldn't tell). It doesn't change any cell's width or tap target. The grouping lives in one constant (`STRIP_GROUP_DIVIDER` in `components/ui/PosterActions.tsx`).
 18. **On the title page the strip goes full width (`variant="wide"`), and the Watchlist cell carries its word.** It's the main action there, so it's the biggest control. See `#245/60-01-barbie-390.jpg`.
 19. **Trailer is a band along the bottom of the image** (a black scrim, a 1px `white/20` edge, a `white/80` label): 36px on grid posters, 44px across a hero or desktop poster. The trailer is secondary, so it's attached to the picture, never a loud button.
 20. **The band is a sibling of the image link, never inside it.** A tap above the band opens the title; a tap on the band plays the trailer.
@@ -58,6 +58,7 @@ Shorthand: `#237` = `docs/design/237-poster-actions/`, `#245` = `docs/design/245
 31. **Icon-only buttons have an `aria-label`; icons are `aria-hidden`.** Toggles use `aria-pressed`; disclosures use `aria-expanded`.
 32. **Visible `:focus-visible` outlines in `--color-focus`, inset on strips and art** (where they'd otherwise be clipped). They're white on the Trailer band and the sheet's ✕.
 33. **Motion only answers an action** (press, open, close), at 150–200ms, and is off under `prefers-reduced-motion`.
+33a. **Dividers and other meaningful lines or icons need at least 3:1 contrast against their background; measure it.** (WCAG 1.4.11.) `--color-border` is for card edges, not for lines that carry meaning.
 
 ## Design PR practice
 

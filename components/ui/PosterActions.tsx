@@ -16,12 +16,12 @@ const CELL =
 
 /**
  * How the three ratings are set apart from Watchlist, so it's clear which buttons are ratings
- * (style guide rule 17a). Today: a 1px hairline in the border token, inset from top and bottom,
+ * (style guide rule 17a). Today: a 1px line in the divider token, inset from top and bottom,
  * drawn on the Watchlist cell so no cell changes width. The owner may pick a different grouping;
  * change it here and both strips follow.
  */
 export const STRIP_GROUP_DIVIDER =
-  "relative before:pointer-events-none before:absolute before:inset-y-2.5 before:left-0 before:w-px before:bg-border";
+  "relative before:pointer-events-none before:absolute before:inset-y-2.5 before:left-0 before:w-px before:bg-divider";
 
 const VARIANTS = {
   /** Under a grid poster: four equal cells, attached to the poster's bottom corners. */
