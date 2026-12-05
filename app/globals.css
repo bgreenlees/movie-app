@@ -31,9 +31,11 @@
   --color-love: #fb7185;
   --color-like: #38bdf8;
 
-  /* Fonts: next/font sets --font-lato / --font-playfair on <html> (app/layout.tsx). */
+  /* Fonts: next/font sets --font-lato / --font-playfair / --font-bebas on <html> (app/layout.tsx). */
   --font-sans: var(--font-lato), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: var(--font-playfair), Georgia, serif;
+  /* Movie-poster face for the wordmark only. */
+  --font-marquee: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
 
   /* Type scale (html is 16px, so 1rem = 16px). Mobile sizes for display/h1 are below. */
   --text-display: 2.5rem;

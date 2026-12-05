@@ -6,7 +6,7 @@ import { signOut } from "next-auth/react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import toast from "react-hot-toast";
-import { Logo, LogoMark } from "@/components/brand/Logo";
+import { Logo } from "@/components/brand/Logo";
 import FeedbackModal from "@/components/ui/FeedbackModal";
 import { NAV_LINKS, isActivePath } from "@/lib/navLinks";
 
@@ -325,8 +325,8 @@ export default function Navbar() {
         <div className="flex items-center gap-2 sm:gap-4">
           {/* Logo */}
           <Link href="/search" className="flex shrink-0 items-center" aria-label="What's Up Next: Discover">
+            <Logo variant="horizontal" size={18} cropped className="sm:hidden" />
             <Logo variant="horizontal" size={22} cropped className="max-sm:hidden" />
-            <LogoMark size={24} decorative cropped className="block sm:hidden" />
           </Link>
 
           {/* Desktop nav links */}

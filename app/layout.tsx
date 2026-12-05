@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, Lato } from "next/font/google";
+import { Playfair_Display, Lato, Bebas_Neue } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import SkipLink from "@/components/ui/SkipLink";
 import Providers from "@/components/Providers";
@@ -22,6 +22,14 @@ const lato = Lato({
   display: "swap",
 });
 
+// Bebas Neue: the tall, condensed movie-poster face used for the wordmark (components/brand/Logo.tsx).
+const bebas = Bebas_Neue({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-bebas",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "What's Up Next",
   description: "Track movies you want to watch and have watched",
@@ -36,7 +44,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${playfair.variable} ${lato.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${playfair.variable} ${lato.variable} ${bebas.variable}`} suppressHydrationWarning>
       <head>
         {/* Applies a saved theme before paint. Allowed by its hash in the page CSP, so
             keep its text in lib/themeScript.ts. */}
