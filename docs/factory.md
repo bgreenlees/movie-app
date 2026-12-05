@@ -58,6 +58,8 @@ Or in the Orca app: new worktree from `main` named `lead-recommendation`, agent 
 
 ## Coordinator runbook
 
+**Learnings:** `docs/factory-learnings.md` is the log of what went wrong and the guard we added for each. Add an entry whenever something surprises the owner or costs a rework round, and run a short retro when a project wraps.
+
 The coordinator is the long-lived session on `main`. It's also the most expensive one, because it re-reads its whole conversation every turn. So **start a fresh coordinator session every day or two** (or whenever it feels slow). Nothing is lost, because the state lives in GitHub.
 
 **Resuming (fresh session):**
