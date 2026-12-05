@@ -11,6 +11,7 @@ import { DecideEntry } from "@/components/decide/DecideEntry";
 import { CONSENT_LINE } from "@/lib/decideEntry";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
+import { whatToWatchWith } from "@/lib/watchWith";
 
 interface Friend {
   connectionId: string;
@@ -401,7 +402,7 @@ export default function ProfilePage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/watch-together/${friend.id}`}
+                      href={whatToWatchWith(friend.id)}
                       className="px-3 py-1 text-xs text-white rounded-md hover:opacity-80 transition-all"
                       style={{ backgroundColor: "var(--accent)" }}
                     >

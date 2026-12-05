@@ -64,3 +64,8 @@ export function withMode(raw: string | null | undefined, state: FriendsState): W
   if (friend) return { kind: "pair", friend };
   return raw ? { kind: "stale" } : { kind: "solo" };
 }
+
+/** The one page for a pair: What to Watch with the friend selected. Old /watch-together/<id> links redirect here. */
+export function whatToWatchWith(friendId: string): string {
+  return `/what-to-watch?with=${encodeURIComponent(friendId)}`;
+}

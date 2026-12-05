@@ -20,6 +20,7 @@ import {
 import ErrorState from "@/components/ui/ErrorState";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import MainNotFound from "@/app/(main)/not-found";
+import { whatToWatchWith } from "@/lib/watchWith";
 import VoteCard from "./VoteCard";
 import {
   EndedScreen,
@@ -333,7 +334,7 @@ export default function DecideSession({ sessionId }: { sessionId: string }) {
 
   const partner = partnerLabel(data?.partner.name);
   const partnerHref = data
-    ? `/watch-together/${encodeURIComponent(data.partner.id)}`
+    ? whatToWatchWith(data.partner.id)
     : "/profile";
   const reconnecting = failures >= RECONNECT_AFTER_FAILURES;
   const active = screen === "vote" || screen === "wait";
