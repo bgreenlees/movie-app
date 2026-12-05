@@ -21,7 +21,7 @@ const CELL =
  * change it here and both strips follow.
  */
 export const STRIP_GROUP_DIVIDER =
-  "relative before:pointer-events-none before:absolute before:inset-y-2.5 before:left-0 before:w-px before:bg-divider";
+  "relative before:pointer-events-none before:absolute before:inset-y-2.5 before:left-0 before:w-px before:bg-[#7c7c86]";
 
 const VARIANTS = {
   /** Under a grid poster: four equal cells, attached to the poster's bottom corners. */
