@@ -77,8 +77,9 @@ export function Logo({
       <LogoMark size={size} decorative cropped={cropped} />
       <span
         aria-hidden="true"
-        className="font-sans font-black text-text whitespace-nowrap"
-        style={{ fontSize: size * (stacked ? 0.29 : cropped ? 0.84 : 0.56), letterSpacing: "-0.015em", lineHeight: 1 }}
+        className="font-marquee uppercase text-text whitespace-nowrap"
+        // Bebas Neue is all-caps and condensed: it needs more size and a little tracking.
+        style={{ fontSize: size * (stacked ? 0.4 : cropped ? 1.15 : 0.78), letterSpacing: "0.04em", lineHeight: 1 }}
       >
         {NAME}
       </span>
