@@ -68,8 +68,11 @@ The coordinator is the long-lived session on `main`. It's also the most expensiv
 **Day-to-day commands** (`scripts/factory/`):
 | Command | What it does |
 |---|---|
-| `dispatch.sh <issue> <role> [--model M] [--pr N] [--note T] [--dry-run]` | Builds the standard brief (role file + issue + safety rules + other open PRs), picks a per-issue port (3200 + issue % 700) and launches the agent in its own Orca worktree. With `--pr N` it checks out the PR head first. |
-| `wait-pr.sh <issue>... [--interval S]` | Waits (run in background) until a PR that `Closes #N` has a finished `ci` check. |
+| `dispatch.sh <issue> <role> [--model M] [--pr N] [--note T] [--dry-run]` | Builds the standard brief (role file + issue + safety rules + other open PRs), picks a per-issue port (3200 + issue % 700) and launches the agent in its own Orca worktree. With `--pr N` it checks out the PR head first. Also names the worktree `#<issue> <task> · <role>`, links the issue (and PR) and sets status `in-progress` (see Naming and status). |
+| `wait-pr.sh <issue>... [--interval S]` | Waits (run in background) until a PR that `Closes #N` has a finished `ci` check. As soon as the PR is open it runs `status.sh` so the worktree shows the PR and `in-review`. |
+| `status.sh <issue> <status> [--pr N] [--dry-run]` | Sets the Orca status (and PR link) on every worktree working that issue (`worker-<issue>`, `reviewer-<issue>-pr<N>`, …). Never `nereid` or `lead-*`. |
+| `cleanup.sh <pr> [--dry-run]` | Removes a finished PR's worktrees. Only when no agent is running in it, it has no uncommitted changes, and its work is merged (or it's a read-only reviewer/verifier). Prints what it removed and skipped. |
+| `relabel.sh [--dry-run]` | One-off: puts existing worktrees on the naming scheme. |
 | `send.sh <worktree> "<subject>" <file>` | Sends follow-up instructions (e.g. review findings) to the agent in that worktree. |
 | `board.sh <number> "<Stage>" ["<Area>"]` | Moves an issue/PR on the **progress board** (https://github.com/users/bgreenlees/projects/1): In progress on dispatch, In review when its PR opens, Waiting on you for owner decisions, Done on merge. |
 | `prod-check.sh [--since 15m] [--wait]` | Checks the live site for server errors. With `--wait` it waits for the production deploy of `origin/main` to succeed, then reads production request logs (HTTP 5xx) and runtime error logs through the Vercel CLI. Prints one verdict line: `prod-check: OK, 0 errors in 15m` or `prod-check: 3 × 500 on /api/rate/queue: <first error>`. Exit 0 = OK, 1 = errors, 2 = couldn't check (deploy failed, CLI/log failure: never read as OK). Read-only; never touches production env vars or the database. `--self-test` runs the verdict logic on canned data. |
@@ -78,11 +81,23 @@ The coordinator is the long-lived session on `main`. It's also the most expensiv
 
 **After every merge to `main`:** run `scripts/factory/prod-check.sh --wait` before telling the owner something is live. On 2026-12-02 the Rate page returned 500 on every load (missing `rate_skips` table) and nobody noticed until the owner tried it. A non-zero exit means: tell the owner, and open a fix issue. The Hobby plan keeps runtime logs only ~1h, so run it soon after the merge (the default window is 15m; don't pass more than `--since 1h`). If the merge changed `prisma/schema.prisma`, the script also prints a reminder: the owner must compare the production schema before/after (`prisma migrate diff`) and never `prisma db push` production as-is, because it would drop `news_cache`/`price_cache`.
 
-**After every merge:** run `scripts/factory/prod-check.sh --wait`, then remove the PR's worktrees so Orca only shows live work: `orca worktree rm --worktree path:<worktree> --force` for its worker, reviewer and verifier (never `nereid`/the coordinator, `lead-*`, a worktree with a running agent, or one with uncommitted or unmerged work). Why: on 2026-12-05 Orca had 82 worktrees, almost all finished, and the owner couldn't see what was running.
+**After every merge:** run `scripts/factory/prod-check.sh --wait`, then `scripts/factory/cleanup.sh <pr>` (try `--dry-run` first if unsure) to remove that PR's worktrees so Orca only shows live work. It skips `nereid`, `lead-*`, anything outside `~/orca/workspaces/movie-app/`, a worktree with a running agent, uncommitted changes, or commits that aren't in the merged PR, and prints what it removed and skipped. Why: on 2026-12-05 Orca had 82 worktrees, almost all finished, and the owner couldn't see what was running.
+
+**When a PR opens:** `wait-pr.sh` does it for you; otherwise `scripts/factory/status.sh <issue> in-review --pr <PR>`.
 
 **After every batch:** update the Factory state issue (in flight, waiting on owner, next up, decisions), and tick the Roadmap (#18) and the feature's tracking issue.
 
 **New work:** use the "Factory task" issue template (Goal, Scope, Done when, files touched, depends on, role, model, checks). Anything bigger than one PR gets a **planner** spec first.
+
+## Naming and status
+
+What the owner sees in Orca's sidebar, and why it works that way (the usual agent-factory practice: name the work, not the agent; one ID everywhere; status in a field, not in the name; short-lived workspaces):
+
+- **Name = the work.** `#<issue> <short task> · <role>`, e.g. `#245 Title page · build`. The role tag is `build` (worker), `review`, `verify`, `design`, `plan` or `research`. The task is the issue title, shortened to about 40 characters. Why: the issue number is the one ID shared by GitHub, the board, the branch and Orca, so you can find anything from any of them. The long-lived sessions are named by hand (`Coordinator`, `Recommendation Lead`).
+- **Status = a field, never part of the name.** `dispatch.sh` sets `in-progress`; `status.sh` / `wait-pr.sh` set `in-review` and the PR link when the PR opens. Emoji prefixes like "Waiting on you" in the name go stale the moment the state changes, and nobody updates them, so don't use them.
+- **Waiting on the owner stays on the GitHub board.** Orca stores any status id (`orca worktree set --workspace-status waiting-on-you` is accepted), but its sidebar only has the default columns (`todo`, `in-progress`, `in-review`, `completed`) unless the owner configures a custom one, and I couldn't confirm a custom id shows up. So a worktree waiting on the owner stays `in-review`, and the *Waiting on you* column of the progress board (`board.sh`) is the source of truth. If the owner adds a `waiting-on-you` column in Orca, `status.sh <issue> waiting-on-you` will use it.
+- **Folders and branches are unchanged** (`<role>-<issue>`, `…-pr<N>`), so the other scripts, the Stop hook and `--in` keep working.
+- **Short-lived:** `cleanup.sh <pr>` removes a worktree once its PR is merged. A worktree in the sidebar should mean live work.
 
 ## Cost controls
 

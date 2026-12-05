@@ -10,6 +10,7 @@
 #   --note   extra instructions appended to the brief
 #   --dry-run  print the brief and the launch plan, launch nothing
 #   --in NAME  resume in an EXISTING worktree (e.g. after an interruption) instead of creating one
+#   (every launch also sets the Orca display name `#<issue> <task> · <role>`, issue/PR links and status in-progress)
 #   --force    launch even if MAX_AGENTS (default 4) or MAX_OPUS (default 1) are already working, or usage.sh gate refuses
 #              (the gate reserves this launch's typical cost; see USAGE_COST_* below)
 #
@@ -20,6 +21,7 @@
 # Why a script: every launch gets the same brief, port, safety rules and naming,
 # so the coordinator doesn't hand-assemble them (and repeat mistakes).
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd); . "$here/lib.sh"
 
 die() { echo "dispatch: $*" >&2; exit 1; }
 [ $# -ge 2 ] || die "usage: dispatch.sh <issue> <role> [--model M] [--pr N] [--note TEXT] [--dry-run]"
@@ -133,7 +135,15 @@ BRIEF="$BRIEF_DIR/$NAME.md"
   if [ -n "$NOTE" ]; then echo; echo "## Coordinator notes"; echo "$NOTE"; fi
 } > "$BRIEF"
 
+LABEL=$(display_name "$ISSUE" "$TITLE" "$ROLE")
+# Name by the work, link the issue/PR, status in a field (docs/factory.md "Naming and status").
+label_worktree() { # path
+  "$ORCA" worktree set --worktree "path:$1" --display-name "$LABEL" --issue "$ISSUE" ${PR:+--pr "$PR"} \
+    --workspace-status in-progress --json >/dev/null || echo "dispatch: warning: couldn't label $1 (launch itself is fine)" >&2
+}
+
 echo "dispatch: $NAME  model=$MODEL  port=$PORT  agents-working=${WORKING:-0}/$MAX_AGENTS  opus-working=$OPUS_WORKING/$MAX_OPUS  usage-reserve=${RESERVE}%  brief=$BRIEF"
+echo "dispatch: label=\"$LABEL\"  issue=#$ISSUE${PR:+  pr=#$PR}  status=in-progress"
 if [ $DRY -eq 1 ]; then echo "----- brief -----"; cat "$BRIEF"; exit 0; fi
 echo "$MODEL" > "$BRIEF_DIR/$NAME.model"
 
@@ -143,6 +153,7 @@ if [ -n "$IN" ]; then
   printf '\n## Resuming\nA previous agent in this worktree was interrupted. Inspect `git status` / `git log` and any uncommitted work first, and continue from it rather than starting over.\n' >> "$BRIEF"
   "$ORCA" agent launch --agent claude --model "$MODEL" --worktree "path:$WT" --prompt "$(cat "$BRIEF")" --json \
     | python3 -c 'import json,sys; r=json.load(sys.stdin)["result"]; print("dispatch: resumed in", sys.argv[1], (r.get("outcome") or {}).get("kind", "?"))' "$WT"
+  label_worktree "$WT"
 elif [ -n "$PR" ]; then
   # Create the worktree without an agent, check out the PR head, then launch the agent.
   OUT=$("$ORCA" worktree create --name "$NAME" --no-parent --json)
@@ -151,7 +162,10 @@ elif [ -n "$PR" ]; then
   git -C "$WT" checkout -q --detach FETCH_HEAD
   "$ORCA" agent launch --agent claude --model "$MODEL" --worktree "path:$WT" --prompt "$(cat "$BRIEF")" --json \
     | python3 -c 'import json,sys; r=json.load(sys.stdin)["result"]; print("dispatch: launched", (r.get("outcome") or {}).get("kind", "?"))'
+  label_worktree "$WT"
 else
-  "$ORCA" worktree create --name "$NAME" --no-parent --agent claude --model "$MODEL" --prompt "$(cat "$BRIEF")" --json \
-    | python3 -c 'import json,sys; r=json.load(sys.stdin)["result"]; print("dispatch: launched in", r["worktree"]["path"])'
+  OUT=$("$ORCA" worktree create --name "$NAME" --no-parent --agent claude --model "$MODEL" --prompt "$(cat "$BRIEF")" --json)
+  WT=$(printf '%s' "$OUT" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["worktree"]["path"])')
+  echo "dispatch: launched in $WT"
+  label_worktree "$WT"
 fi
