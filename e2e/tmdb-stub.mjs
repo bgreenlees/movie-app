@@ -64,7 +64,18 @@ const pageOf = (items, page) => ({
 });
 
 const provider = { provider_id: 8, provider_name: "Stub Stream", logo_path: "/stub-logo.jpg" };
+// Where to watch, per title, for the visual tests (e2e/visual.e2e.ts). Every title streams on the
+// plain "Stub Stream" (no link) unless listed here:
+//   Stub Movie 29: Netflix (a service we have a link for)
+//   Stub Movie 30: rent or buy only
+// (29 and 30 sit past Discover's first page, so smoke tests that open its first title never get them.)
+const netflix = { provider_id: 1008, provider_name: "Netflix", logo_path: "/stub-netflix.jpg" };
+const rental = { provider_id: 1009, provider_name: "Stub Rentals", logo_path: "/stub-rentals.jpg" };
 const providers = { id: 0, results: { US: { flatrate: [provider] } } };
+const providersByMovie = new Map([
+  [STUB_ID_BASE + 29, { id: 0, results: { US: { flatrate: [netflix] } } }],
+  [STUB_ID_BASE + 30, { id: 0, results: { US: { rent: [rental], buy: [rental] } } }],
+]);
 
 function movieDetails(m) {
   return {
@@ -73,7 +84,7 @@ function movieDetails(m) {
     tagline: "",
     status: "Released",
     credits: { cast: [], crew: [] },
-    "watch/providers": providers,
+    "watch/providers": providersByMovie.get(m.id) ?? providers,
   };
 }
 
@@ -121,7 +132,7 @@ export function route(pathname, query) {
       const item = list.find((x) => x.id === Number(b));
       if (!item) return null;
       if (c === "videos") return { id: item.id, results: [] };
-      if (c === "watch") return providers;
+      if (c === "watch") return providersByMovie.get(item.id) ?? providers;
       if (c === "credits") return { cast: [], crew: [] };
       if (c === "similar" || c === "recommendations") return pageOf(list.filter((x) => x.id !== item.id), page);
       if (c === "season") return { episodes: [] };
