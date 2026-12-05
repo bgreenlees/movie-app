@@ -91,7 +91,7 @@ async function openVisualUser(page: Page, label: string, theme: "dark" | "light"
 // The nav shows the signed-in address, and the stub's release dates are "N days ago", so the year
 // changes on 1 January: both are masked.
 const nav = (page: Page): Locator => page.locator("header, nav");
-const years = (page: Page): Locator => page.getByText(/^\d{4}\b/);
+const years = (scope: Page | Locator): Locator => scope.getByText(/^\d{4}\b/);
 
 const shot = (page: Page, name: string, extra: { fullPage?: boolean; clip?: { x: number; y: number; width: number; height: number } } = {}) =>
   expect(page).toHaveScreenshot(name, {
@@ -150,7 +150,7 @@ for (const size of SIZES) {
     // Just the sheet: the Discover feed behind it is shuffled, so it isn't part of the picture.
     await expect(sheet).toHaveScreenshot(`title-sheet-${size.name}.png`, {
       animations: "disabled",
-      mask: [years(page)],
+      mask: [years(sheet)],
       maskColor: "#808080",
     });
 
