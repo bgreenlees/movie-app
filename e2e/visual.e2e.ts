@@ -147,7 +147,12 @@ for (const size of SIZES) {
     await expect(sheet.getByText("Streaming on:")).toBeVisible();
     await steady(page);
     await page.mouse.move(0, 0);
-    await shot(page, `title-sheet-${size.name}.png`);
+    // Just the sheet: the Discover feed behind it is shuffled, so it isn't part of the picture.
+    await expect(sheet).toHaveScreenshot(`title-sheet-${size.name}.png`, {
+      animations: "disabled",
+      mask: [years(page)],
+      maskColor: "#808080",
+    });
 
     // As a full page: a direct link
     await page.goto(`/movie/${MOVIE_BASE + 1}`);
@@ -173,9 +178,9 @@ test("Where to watch: your service (link), your service (plain label), rent or b
     await expect(where()).toBeVisible();
   };
 
-  // 2: on Netflix, a button that opens the service
-  await open(2);
-  await expect(page.getByRole("link", { name: "Watch Stub Movie 2 on Netflix (opens in a new tab)" })).toBeVisible();
+  // 29: on Netflix, a button that opens the service
+  await open(29);
+  await expect(page.getByRole("link", { name: "Watch Stub Movie 29 on Netflix (opens in a new tab)" })).toBeVisible();
   await expect(where()).toHaveScreenshot("where-to-watch-link.png", { animations: "disabled" });
 
   // 1: on a service of yours with no working link: a plain label, not a link
@@ -183,8 +188,8 @@ test("Where to watch: your service (link), your service (plain label), rent or b
   await expect(page.getByText("On Stub Stream")).toBeVisible();
   await expect(where()).toHaveScreenshot("where-to-watch-plain.png", { animations: "disabled" });
 
-  // 3: rent or buy only, with the list opened
-  await open(3);
+  // 30: rent or buy only, with the list opened
+  await open(30);
   await page.getByRole("button", { name: /^Rent or buy on/ }).click();
   await expect(where()).toHaveScreenshot("where-to-watch-rent-buy.png", { animations: "disabled" });
 });

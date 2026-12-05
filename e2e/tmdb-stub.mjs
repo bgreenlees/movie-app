@@ -66,14 +66,15 @@ const pageOf = (items, page) => ({
 const provider = { provider_id: 8, provider_name: "Stub Stream", logo_path: "/stub-logo.jpg" };
 // Where to watch, per title, for the visual tests (e2e/visual.e2e.ts). Every title streams on the
 // plain "Stub Stream" (no link) unless listed here:
-//   Stub Movie 2: Netflix (a service we have a link for)
-//   Stub Movie 3: rent or buy only
+//   Stub Movie 29: Netflix (a service we have a link for)
+//   Stub Movie 30: rent or buy only
+// (29 and 30 sit past Discover's first page, so smoke tests that open its first title never get them.)
 const netflix = { provider_id: 1008, provider_name: "Netflix", logo_path: "/stub-netflix.jpg" };
 const rental = { provider_id: 1009, provider_name: "Stub Rentals", logo_path: "/stub-rentals.jpg" };
 const providers = { id: 0, results: { US: { flatrate: [provider] } } };
 const providersByMovie = new Map([
-  [STUB_ID_BASE + 2, { id: 0, results: { US: { flatrate: [netflix] } } }],
-  [STUB_ID_BASE + 3, { id: 0, results: { US: { rent: [rental], buy: [rental] } } }],
+  [STUB_ID_BASE + 29, { id: 0, results: { US: { flatrate: [netflix] } } }],
+  [STUB_ID_BASE + 30, { id: 0, results: { US: { rent: [rental], buy: [rental] } } }],
 ]);
 
 function movieDetails(m) {
