@@ -63,7 +63,8 @@ The coordinator is the long-lived session on `main`. It's also the most expensiv
 **Resuming (fresh session):**
 1. Read CLAUDE.md and this file.
 2. Read the pinned **Factory state** issue (#102): what's in flight, what's waiting on the owner, what's next, the decisions log and gotchas.
-3. Check reality against it: `gh pr list`, `git worktree list`, `orca agent list --json`. Then carry on.
+3. Check reality against it: `gh pr list`, `git worktree list`, `orca agent list --json`.
+4. Run `scripts/factory/board.sh --sweep`, then read every open `owner-action` issue for owner replies since the last session and act on them. Then carry on.
 
 **Day-to-day commands** (`scripts/factory/`):
 | Command | What it does |
@@ -74,10 +75,34 @@ The coordinator is the long-lived session on `main`. It's also the most expensiv
 | `cleanup.sh <pr> [--dry-run]` | Removes a finished PR's worktrees. Only when no agent is running in it, it has no uncommitted changes, and its work is merged (or it's a read-only reviewer/verifier). Prints what it removed and skipped. |
 | `relabel.sh [--dry-run]` | One-off: puts existing worktrees on the naming scheme. |
 | `send.sh <worktree> "<subject>" <file>` | Sends follow-up instructions (e.g. review findings) to the agent in that worktree. |
-| `board.sh <number> "<Stage>" ["<Area>"]` | Moves an issue/PR on the **progress board** (https://github.com/users/bgreenlees/projects/1): In progress on dispatch, In review when its PR opens, Waiting on you for owner decisions, Done on merge. |
+| `board.sh <number> "<Stage>" ["<Area>"]` | Moves an issue/PR on the **progress board** (https://github.com/users/bgreenlees/projects/1): In progress on dispatch, In review when its PR opens, Waiting on you for owner decisions, Done on merge or close. Refuses to put a PR in Waiting on you; moving an issue there adds the `owner-action` label. |
+| `board.sh --sweep [--dry-run]` | Moves every card whose issue or PR is closed, merged or not, to Done. `scripts/factory/board.test.sh` checks both modes against a fake `gh`. |
 | `prod-check.sh [--since 15m] [--wait]` | Checks the live site for server errors. With `--wait` it waits for the production deploy of `origin/main` to succeed, then reads production request logs (HTTP 5xx) and runtime error logs through the Vercel CLI. Prints one verdict line: `prod-check: OK, 0 errors in 15m` or `prod-check: 3 × 500 on /api/rate/queue: <first error>`. Exit 0 = OK, 1 = errors, 2 = couldn't check (deploy failed, CLI/log failure: never read as OK). Read-only; never touches production env vars or the database. `--self-test` runs the verdict logic on canned data. |
 
-**Keep the board current** (it's how the owner tracks progress): move cards with `board.sh` at every dispatch, PR, owner decision and merge; owner decisions get an `owner-action` issue so they appear in *Waiting on you*.
+**Keep the board current** (it's how the owner tracks progress): move cards with `board.sh` at every dispatch, PR, owner decision and merge; owner decisions get an `owner-action` issue so they appear in *Waiting on you*. Run `board.sh --sweep` when a session starts and after every batch, so closed work leaves the owner's column.
+
+### The owner's column
+
+*Waiting on you* is the owner's to-do list, so every card in it must be answerable from the card alone. Why: on 2026-12-05 the column held a raw Dependabot PR (#61) that had been closed a week earlier, and the owner couldn't tell what was being asked or whether anything was.
+
+- **Only `owner-action` issues go there, never a PR.** To get a decision on a PR, open an owner-action issue that links it. `board.sh` refuses PRs.
+- **Title = the question:** `Owner: <decision in plain words>`, e.g. `Owner: pick the homepage direction (PR #252)`.
+- **Body, in this order** (#260 is a good example):
+  1. **Question:** one sentence.
+  2. **Recommendation:** what you'd do and why, in one or two lines.
+  3. **Act in:** where the owner looks or acts: the PR, its Vercel preview link, or "decision only, reply here".
+  4. **Reply with:** the short answer that unblocks you, e.g. "go with recommendations".
+- **The owner answers on GitHub**, with a comment on the issue or a merge or review on the linked PR. The coordinator reads owner-action issues for new owner comments on every resume and after every batch, acts on them, closes the issue and moves the card to Done.
+- **Batch small asks.** Several PRs needing the same kind of look go in one issue (like #262), not one card each.
+- **Closed means Done.** A card leaves the column when its issue closes, whoever closed it; `board.sh --sweep` catches the ones that slip through.
+
+### Dependabot PRs
+
+Dependabot PRs never go to *Waiting on you* (CLAUDE.md: merge them once green; read the changelog first for major versions).
+
+- **Patch and minor, `ci` green:** the coordinator merges and runs the usual after-merge steps.
+- **Major:** the coordinator reads the changelog and checks whether the package is still used. Unused: dispatch a worker to remove the package, and close the Dependabot PR with a comment saying why. Breaking changes that touch our code: dispatch a worker with the changelog. No breaking changes for us and `ci` green: merge. Only a real trade-off (e.g. a big migration) becomes an owner-action issue with a recommendation.
+- **Failing `ci`:** treat it as a bug and dispatch a worker; don't ask the owner.
 
 **After every merge to `main`:** run `scripts/factory/prod-check.sh --wait` before telling the owner something is live. On 2026-12-02 the Rate page returned 500 on every load (missing `rate_skips` table) and nobody noticed until the owner tried it. A non-zero exit means: tell the owner, and open a fix issue. The Hobby plan keeps runtime logs only ~1h, so run it soon after the merge (the default window is 15m; don't pass more than `--since 1h`). If the merge changed `prisma/schema.prisma`, the script also prints a reminder: the owner must compare the production schema before/after (`prisma migrate diff`) and never `prisma db push` production as-is, because it would drop `news_cache`/`price_cache`.
 
