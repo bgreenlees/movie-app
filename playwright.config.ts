@@ -46,7 +46,7 @@ export default defineConfig({
     timeout: 20_000,
     // Visual tests (e2e/visual.e2e.ts): near-zero tolerance on purpose. Posters are flat colours, so
     // the only noise is a few anti-aliased pixels; a ratio allowance would hide a 1px divider.
-    toHaveScreenshot: { maxDiffPixels: 5, threshold: 0.05 },
+    toHaveScreenshot: { maxDiffPixels: 5, threshold: 0.01 },
   },
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
