@@ -108,6 +108,19 @@ Agent time is the factory's main cost, and usage credits can run out mid-task (i
 - Keep it small: smoke tests check "does it work end to end". Logic edge cases belong in Vitest.
 - Branch protection currently requires only `ci`. The owner should also mark `e2e` as a required check (Settings → Branches), or the gate is advisory.
 
+## Visual (screenshot) tests
+
+`e2e/visual.e2e.ts` locks in the look the owner approved in `docs/design/style-guide.md` (#259): the poster grid with every strip state and the divider (390 and 1280px, dark and light), the title page as a sheet and as a full page (390 and 1280px, dark), and the Where to watch states (a service with a link, a plain label, rent or buy). They run inside the normal `e2e` job. Why: a written style guide can't stop a later change from quietly moving a colour or a line; a failing check can.
+
+- Fixed inputs: titles come from the fake TMDB (`e2e/tmdb-stub.mjs`), posters and logos are solid colours made by the test (no network), animations are off, and the nav (it shows the signed-in address), toasts and release years are masked or hidden. The grid uses a search (`/search?q=Stub Movie`), not Discover, because Discover shuffles.
+- **Baselines are Linux-only.** Fonts and anti-aliasing differ per OS, so the committed images (`e2e/visual.e2e.ts-snapshots/*-chromium-linux.png`) are the ones CI renders, and the tests skip on macOS/Windows. To run them locally anyway: `VISUAL_ANY_OS=1 npm run e2e -- visual` (expect diffs against the Linux images).
+- **Changing the look on purpose:** a PR that changes how something looks must include the updated snapshots and a line in the PR body on *why* the look changed. Update them like this:
+  1. Push the change. The `e2e` job fails and uploads the `playwright-report` artifact.
+  2. Download it. For each failed test, `test-results/<test>/<name>-actual.png` is the new image.
+  3. Look at each one (and the `-diff.png` beside it) to confirm only the intended change moved, then copy it over `e2e/visual.e2e.ts-snapshots/<name>-chromium-linux.png`, commit, push, and wait for `e2e` to go green.
+  Where Docker or Linux is available, `npx playwright test visual --update-snapshots` does the same in one step.
+- A failing visual test is a real change until proven otherwise: don't loosen the tolerance (`maxDiffPixels` in `playwright.config.ts`) to get past it.
+
 ## Worker Stop hook
 Workers kept stopping right after `/security-review` without opening a PR (#150, #181, #186, #217). A written rule wasn't enough, so `.claude/settings.json` registers a `Stop` hook, `scripts/factory/worker-stop-hook.sh`.
 - **Scope:** it acts only in a worktree named `worker-<issue>` (what `dispatch.sh` creates) on a branch other than `main`. The coordinator, reviewers, verifiers, designers, planners, researchers and leads never match, so they are untouched.
