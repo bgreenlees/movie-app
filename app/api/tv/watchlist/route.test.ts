@@ -161,6 +161,20 @@ describe("POST /api/tv/watchlist concurrent writes", () => {
     expect(m.prisma.tVWatchlistEntry.update).toHaveBeenCalledTimes(1);
   });
 
+  it("retries the delete when the row changed before it, then succeeds", async () => {
+    const queued = { ...row, status: "WANT_TO_WATCH", rating: null, inQueue: true, seen: false };
+    const changed = { ...queued, notForMe: false, watching: false, status: "WANT_TO_WATCH", rating: null, id: "t1" };
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValueOnce(queued).mockResolvedValueOnce(changed);
+    m.prisma.tVWatchlistEntry.deleteMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+    const res = await post({ tvShowId: 1399, inQueue: false });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(m.prisma.tVWatchlistEntry.findUnique).toHaveBeenCalledTimes(2);
+    expect(m.prisma.tVWatchlistEntry.deleteMany).toHaveBeenCalledTimes(2);
+    expect(m.prisma.tVWatchlistEntry.create).not.toHaveBeenCalled();
+    expect(m.prisma.tVWatchlistEntry.update).not.toHaveBeenCalled();
+  });
+
   it("answers 409 when the row keeps changing", async () => {
     m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue(row);
     m.prisma.tVWatchlistEntry.update.mockRejectedValue(staleError("P2025"));
