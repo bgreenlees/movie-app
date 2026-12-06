@@ -13,8 +13,20 @@ import {
   parseReview,
   readJsonObject,
 } from "@/lib/validation";
-import { emptyState, entryState, tvWriteData, unchangedSince } from "@/lib/entryState";
+import {
+  STALE_WRITE_ATTEMPTS,
+  emptyState,
+  entryState,
+  isStaleWrite,
+  tvWriteData,
+  unchangedSince,
+} from "@/lib/entryState";
 import { RATED_ORDER, createRequest, parseFlags, parseList, resolveChange, tvListWhere, withFlags } from "@/lib/listRequest";
+
+/** Prisma's unique-constraint violation: another request inserted the same row first. */
+function isUniqueViolation(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { code?: unknown }).code === "P2002";
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -125,44 +137,69 @@ export async function POST(req: NextRequest) {
       ...(b.currentEpisode !== undefined && { currentEpisode: currentEpisode.value }),
     };
     const where = { userId_tvShowId: { userId, tvShowId } };
-    const existing = await prisma.tVWatchlistEntry.findUnique({ where });
-    const next = resolveChange(
-      "tv",
-      existing ? entryState("tv", existing) : emptyState(),
-      existing ? existing.status : "WANT_TO_WATCH",
-      change,
-    );
-    if (next === "delete") {
-      if (!existing) {
-        return NextResponse.json({ error: "Nothing to add: set inQueue, seen, notForMe or watching" }, { status: 400 });
+    // Read, compute the new state, then write only if the row is still as it was read. Otherwise
+    // re-read and retry, so two quick requests (a double tap) can't overwrite each other's flags
+    // with a state computed from a stale read. Same guard as the PATCH route.
+    for (let attempt = 0; attempt < STALE_WRITE_ATTEMPTS; attempt++) {
+      const existing = await prisma.tVWatchlistEntry.findUnique({ where });
+      const next = resolveChange(
+        "tv",
+        existing ? entryState("tv", existing) : emptyState(),
+        existing ? existing.status : "WANT_TO_WATCH",
+        change,
+      );
+      if (next === "delete") {
+        if (!existing) {
+          return NextResponse.json({ error: "Nothing to add: set inQueue, seen, notForMe or watching" }, { status: 400 });
+        }
+        const { count } = await prisma.tVWatchlistEntry.deleteMany({
+          where: { id: existing.id, userId, ...unchangedSince("tv", existing) },
+        });
+        if (count === 0) {
+          return NextResponse.json({ error: "The entry changed, please try again" }, { status: 409 });
+        }
+        return NextResponse.json({ deleted: true });
       }
-      const { count } = await prisma.tVWatchlistEntry.deleteMany({
-        where: { id: existing.id, userId, ...unchangedSince("tv", existing) },
-      });
-      if (count === 0) {
-        return NextResponse.json({ error: "The entry changed, please try again" }, { status: 409 });
-      }
-      return NextResponse.json({ deleted: true });
-    }
-    const entry = await prisma.tVWatchlistEntry.upsert({
-      where,
-      create: {
-        userId,
-        tvShowId,
-        ...tvWriteData(next),
-        platform: platform.value,
-        review: review.value,
-        currentSeason: currentSeason.value,
-        currentEpisode: currentEpisode.value,
-      },
-      update: {
-        ...tvWriteData(next),
-        ...progress,
-      },
-      include: { tvShow: true },
-    });
 
-    return NextResponse.json({ entry: withFlags("tv", entry) }, { status: 201 });
+      if (existing) {
+        try {
+          const entry = await prisma.tVWatchlistEntry.update({
+            where: { id: existing.id, userId, ...unchangedSince("tv", existing) },
+            data: {
+              ...tvWriteData(next),
+              ...progress,
+            },
+            include: { tvShow: true },
+          });
+          return NextResponse.json({ entry: withFlags("tv", entry) }, { status: 201 });
+        } catch (error) {
+          if (isStaleWrite(error)) continue;
+          throw error;
+        }
+      }
+
+      try {
+        const entry = await prisma.tVWatchlistEntry.create({
+          data: {
+            userId,
+            tvShowId,
+            ...tvWriteData(next),
+            platform: platform.value,
+            review: review.value,
+            currentSeason: currentSeason.value,
+            currentEpisode: currentEpisode.value,
+          },
+          include: { tvShow: true },
+        });
+        return NextResponse.json({ entry: withFlags("tv", entry) }, { status: 201 });
+      } catch (error) {
+        // Another request created the row after we read it: re-read and update it instead.
+        if (isUniqueViolation(error)) continue;
+        throw error;
+      }
+    }
+
+    return NextResponse.json({ error: "The entry changed, please try again" }, { status: 409 });
   } catch (error) {
     console.error("TV watchlist add error:", error);
     return NextResponse.json({ error: "Failed to add TV show to watchlist" }, { status: 500 });
