@@ -4,7 +4,7 @@ const m = vi.hoisted(() => ({
   auth: vi.fn(),
   prisma: {
     tVShow: { findUnique: vi.fn(), create: vi.fn() },
-    tVWatchlistEntry: { upsert: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), deleteMany: vi.fn() },
+    tVWatchlistEntry: { create: vi.fn(), update: vi.fn(), findMany: vi.fn(), findUnique: vi.fn(), deleteMany: vi.fn() },
   },
 }));
 vi.mock("@/lib/auth", () => ({ auth: m.auth }));
@@ -24,9 +24,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.auth.mockResolvedValue({ user: { id: "u1" } });
   m.prisma.tVShow.findUnique.mockResolvedValue({ id: 1399 });
-  m.prisma.tVWatchlistEntry.upsert.mockResolvedValue({ id: "t1" });
+  m.prisma.tVWatchlistEntry.create.mockResolvedValue({ id: "t1" });
+  m.prisma.tVWatchlistEntry.update.mockResolvedValue({ id: "t1" });
   m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue(null);
 });
+
+const staleError = (code: string) => Object.assign(new Error(code), { code });
 
 describe("POST /api/tv/watchlist validation", () => {
   it.each([
@@ -40,23 +43,25 @@ describe("POST /api/tv/watchlist validation", () => {
     const res = await post(body);
     expect(res.status).toBe(400);
     expect((await res.json()).error).toContain(field);
-    expect(m.prisma.tVWatchlistEntry.upsert).not.toHaveBeenCalled();
+    expect(m.prisma.tVWatchlistEntry.create).not.toHaveBeenCalled();
+    expect(m.prisma.tVWatchlistEntry.update).not.toHaveBeenCalled();
   });
 
   it("saves normal progress, and WATCHING is accepted", async () => {
     const res = await post({ tvShowId: 1399, status: "WATCHING", rating: null, currentSeason: 2, currentEpisode: 5, platform: null, review: null });
     expect(res.status).toBe(201);
-    expect(m.prisma.tVWatchlistEntry.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ create: expect.objectContaining({ status: "WATCHING", currentSeason: 2, currentEpisode: 5, rating: null }) })
+    expect(m.prisma.tVWatchlistEntry.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "WATCHING", currentSeason: 2, currentEpisode: 5, rating: null }) })
     );
   });
 
   it("writes flags that match the status, on create and on update", async () => {
-    await post({ tvShowId: 1399, status: "WANT_TO_WATCH" });
-    const { create, update } = m.prisma.tVWatchlistEntry.upsert.mock.calls[0][0];
     const want = { status: "WANT_TO_WATCH", rating: null, inQueue: true, seen: false, notForMe: false, watching: false };
-    expect(create).toMatchObject(want);
-    expect(update).toMatchObject(want);
+    await post({ tvShowId: 1399, status: "WANT_TO_WATCH" });
+    expect(m.prisma.tVWatchlistEntry.create.mock.calls[0][0].data).toMatchObject(want);
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue({ id: "t1", userId: "u1", status: "NOT_INTERESTED", rating: null, inQueue: false, seen: false, notForMe: true, watching: false });
+    await post({ tvShowId: 1399, status: "WANT_TO_WATCH" });
+    expect(m.prisma.tVWatchlistEntry.update.mock.calls[0][0].data).toMatchObject(want);
   });
 
   const existingRow = {
@@ -66,7 +71,7 @@ describe("POST /api/tv/watchlist validation", () => {
   it("sets the status sent on an existing row but keeps its rating and progress when not sent", async () => {
     m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue(existingRow);
     await post({ tvShowId: 1399, status: "WANT_TO_WATCH" });
-    const { update } = m.prisma.tVWatchlistEntry.upsert.mock.calls[0][0];
+    const { data: update } = m.prisma.tVWatchlistEntry.update.mock.calls[0][0];
     expect(update).toMatchObject({ status: "WANT_TO_WATCH", rating: 3, inQueue: true, seen: true, notForMe: false, watching: false });
     expect(update).not.toHaveProperty("currentSeason");
     expect(update).not.toHaveProperty("currentEpisode");
@@ -76,13 +81,13 @@ describe("POST /api/tv/watchlist validation", () => {
 
   it("creates a rated and queued show from the new fields", async () => {
     await post({ tvShowId: 1399, rating: 3, inQueue: true });
-    const { create } = m.prisma.tVWatchlistEntry.upsert.mock.calls[0][0];
+    const { data: create } = m.prisma.tVWatchlistEntry.create.mock.calls[0][0];
     expect(create).toMatchObject({ status: "WANT_TO_WATCH", rating: 3, inQueue: true, seen: true, notForMe: false, watching: false });
   });
 
   it("a rating alone means seen, not queued", async () => {
     await post({ tvShowId: 1399, rating: 3 });
-    expect(m.prisma.tVWatchlistEntry.upsert.mock.calls[0][0].create).toMatchObject({
+    expect(m.prisma.tVWatchlistEntry.create.mock.calls[0][0].data).toMatchObject({
       status: "WATCHED", rating: 3, inQueue: false, seen: true, notForMe: false, watching: false,
     });
   });
@@ -94,7 +99,7 @@ describe("POST /api/tv/watchlist validation", () => {
   });
 
   it("returns the flags on the entry", async () => {
-    m.prisma.tVWatchlistEntry.upsert.mockResolvedValue({ id: "t1", status: "WATCHED", rating: 2, inQueue: true, seen: true, notForMe: false, watching: false });
+    m.prisma.tVWatchlistEntry.create.mockResolvedValue({ id: "t1", status: "WATCHED", rating: 2, inQueue: true, seen: true, notForMe: false, watching: false });
     const res = await post({ tvShowId: 1399, rating: 2 });
     // inconsistent stored flags (status says WATCHED) are re-derived from status + rating
     expect((await res.json()).entry).toMatchObject({ inQueue: false, seen: true, notForMe: false, watching: false });
@@ -106,7 +111,8 @@ describe("POST /api/tv/watchlist validation", () => {
     expect((await bad.json()).error).toContain("inQueue");
     const empty = await post({ tvShowId: 1399, inQueue: false });
     expect(empty.status).toBe(400);
-    expect(m.prisma.tVWatchlistEntry.upsert).not.toHaveBeenCalled();
+    expect(m.prisma.tVWatchlistEntry.create).not.toHaveBeenCalled();
+    expect(m.prisma.tVWatchlistEntry.update).not.toHaveBeenCalled();
   });
 
   it("deletes an existing unseen show taken off the queue", async () => {
@@ -115,7 +121,57 @@ describe("POST /api/tv/watchlist validation", () => {
     const res = await post({ tvShowId: 1399, inQueue: false });
     expect(await res.json()).toEqual({ deleted: true });
     expect(m.prisma.tVWatchlistEntry.deleteMany.mock.calls[0][0].where).toMatchObject({ id: "t1", userId: "u1" });
-    expect(m.prisma.tVWatchlistEntry.upsert).not.toHaveBeenCalled();
+    expect(m.prisma.tVWatchlistEntry.create).not.toHaveBeenCalled();
+    expect(m.prisma.tVWatchlistEntry.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/tv/watchlist concurrent writes", () => {
+  const row = { id: "t1", userId: "u1", status: "WATCHED", rating: 3, inQueue: false, seen: true, notForMe: false, watching: false };
+
+  it("only updates the row if it is still as read", async () => {
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue(row);
+    m.prisma.tVWatchlistEntry.update.mockResolvedValue(row);
+    await post({ tvShowId: 1399, inQueue: true });
+    expect(m.prisma.tVWatchlistEntry.update.mock.calls[0][0].where).toMatchObject({
+      id: "t1", userId: "u1", status: "WATCHED", rating: 3, inQueue: false, seen: true, notForMe: false, watching: false,
+    });
+  });
+
+  it("re-reads and retries when the row changed between read and write, so no flag is lost", async () => {
+    const changed = { ...row, rating: 5 };
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValueOnce(row).mockResolvedValueOnce(changed);
+    m.prisma.tVWatchlistEntry.update
+      .mockRejectedValueOnce(staleError("P2025"))
+      .mockResolvedValueOnce({ ...changed, inQueue: true });
+    const res = await post({ tvShowId: 1399, inQueue: true });
+    expect(res.status).toBe(201);
+    expect(m.prisma.tVWatchlistEntry.update).toHaveBeenCalledTimes(2);
+    // the retry is computed from the fresh row: the other request's rating is kept
+    expect(m.prisma.tVWatchlistEntry.update.mock.calls[1][0].data).toMatchObject({ inQueue: true, seen: true, rating: 5 });
+    expect(m.prisma.tVWatchlistEntry.update.mock.calls[1][0].where).toMatchObject({ rating: 5 });
+  });
+
+  it("retries when a concurrent request created the row first", async () => {
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(row);
+    m.prisma.tVWatchlistEntry.create.mockRejectedValueOnce(staleError("P2002"));
+    m.prisma.tVWatchlistEntry.update.mockResolvedValue(row);
+    const res = await post({ tvShowId: 1399, inQueue: true });
+    expect(res.status).toBe(201);
+    expect(m.prisma.tVWatchlistEntry.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 409 when the row keeps changing", async () => {
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue(row);
+    m.prisma.tVWatchlistEntry.update.mockRejectedValue(staleError("P2025"));
+    expect((await post({ tvShowId: 1399, inQueue: true })).status).toBe(409);
+  });
+
+  it("does not swallow other database errors", async () => {
+    m.prisma.tVWatchlistEntry.findUnique.mockResolvedValue(row);
+    m.prisma.tVWatchlistEntry.update.mockRejectedValue(new Error("boom"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await post({ tvShowId: 1399, inQueue: true })).status).toBe(500);
   });
 });
 
