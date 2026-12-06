@@ -125,7 +125,7 @@ Entry format: **What happened** · **Why** · **What we changed** · **Where it'
   | Job | Model | CI first try | Review | Notes |
   |---|---|---|---|---|
   | #228 TV save race | Haiku (#281) | yes | changes needed (correct 4, tests 5, scope 4, clarity 3) | missed the delete-branch retry; best tests |
-  | #228 TV save race | Sonnet (#280) | yes | approve (5, 4, 5, 4) | merged after adding Haiku's extra test |
+  | #228 TV save race | Sonnet (#280) | yes | approve (5, 4, 5, 4) | added Haiku's extra test; awaiting owner OK to merge |
   | upload-artifact v7 + minimatch | Haiku (#279) | yes | approve (correct 5, completeness 3) | correctly left minimatch to Dependabot's own PR |
   | dispatch pulls main | Haiku (#283) | yes | approve (4, 4, 5, 4) | one judgement-call suggestion |
   | factory fixes rebase/trim | Haiku (#203) | yes | coordinator-checked; tests pass | handled a messy rebase and found a `null` crash |
