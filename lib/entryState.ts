@@ -247,6 +247,11 @@ export function unchangedSince<R extends StoredEntry>(kind: EntryKind, row: R) {
   };
 }
 
+/** Prisma's unique-constraint error: another request created the same row first. */
+export function isUniqueViolation(e: unknown): boolean {
+  return typeof e === "object" && e !== null && (e as { code?: unknown }).code === "P2002";
+}
+
 /** Prisma's "record to update not found" (the row changed or was deleted since it was read). */
 export function isStaleWrite(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { code?: unknown }).code === "P2025";
