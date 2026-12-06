@@ -27,7 +27,7 @@ for a in json.load(sys.stdin)["result"]["agents"]:
     if not path:
         path = w.get("path", "") if isinstance(w, dict) else str(w or "")
     if path.rstrip("/").split("/")[-1] == name:
-        if best is None or a.get("updatedAt", 0) > best.get("updatedAt", 0):
+        if best is None or (a.get("updatedAt") or 0) > (best.get("updatedAt") or 0):
             best = a
 if best:
     print(best.get("orcaSessionId"))' "$NAME")

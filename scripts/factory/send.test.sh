@@ -19,7 +19,8 @@ case "$1 $2" in
 {"result":{"agents":[
  {"orcaSessionId":"AAA","state":"working","updatedAt":100,"worktreeId":"r::/w/ws/worker-167","workspace":"#167 Title · build"},
  {"orcaSessionId":"BBB","state":"working","updatedAt":200,"worktreeId":"r::/w/ws/worker-167-2","workspace":"#167 Title · build"},
- {"orcaSessionId":"CCC","state":"working","updatedAt":300,"worktreeId":"r::/w/ws/worker-16","workspace":"other"}
+ {"orcaSessionId":"CCC","state":"working","updatedAt":300,"worktreeId":"r::/w/ws/worker-16","workspace":"other"},
+ {"orcaSessionId":"DDD","state":"idle","updatedAt":null,"worktreeId":"r::/w/ws/worker-167-2","workspace":"#167 Title · build"}
 ]}}
 J
   ;;

@@ -150,7 +150,7 @@ Agent time is the factory's main cost, and usage credits can run out mid-task (i
 - **A Verifier is no longer needed to re-check the core flows above.** Verifiers only check what the smoke tests can't: a **new or changed screen** the tests don't cover, visual design and layout (spacing, mobile, dark/light), and anything depending on real TMDB data, real streaming services or Google sign-in.
 - **A PR that adds or changes a core flow must update the smoke tests in the same PR.** A smoke-test failure is a real regression until proven otherwise: fix the app, don't loosen the test.
 - Keep it small: smoke tests check "does it work end to end". Logic edge cases belong in Vitest.
-- Branch protection currently requires only `ci`. The owner should also mark `e2e` as a required check (Settings → Branches), or the gate is advisory.
+- Branch protection requires both `ci` and `e2e` (checked with `gh api repos/bgreenlees/movie-app/branches/main/protection/required_status_checks`). If either is removed, the gate is advisory again.
 
 ## Visual (screenshot) tests
 
@@ -174,7 +174,7 @@ Workers kept stopping right after `/security-review` without opening a PR (#150,
 - Workers no longer run `/security-review`; the Reviewer's security pass covers it.
 
 ## Security layers
-1. **Automated** (GitHub): secret scanning + push protection, Dependabot alerts + security updates, CodeQL, and the `ci` check required by branch protection (enforced for admins).
+1. **Automated** (GitHub): secret scanning + push protection, Dependabot alerts + security updates, CodeQL, and the `ci` and `e2e` checks required by branch protection (enforced for admins).
 2. **Every PR**: the Reviewer's security checklist, plus `/security-review` (run by the Reviewer, not the worker) when a PR touches auth, API routes, Prisma or env handling.
 3. **Periodic**: a Researcher-run security audit of the whole app, and again before major launches (e.g. the iOS app).
 
