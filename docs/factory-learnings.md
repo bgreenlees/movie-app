@@ -109,3 +109,28 @@ Entry format: **What happened** · **Why** · **What we changed** · **Where it'
 
 ### L16. Lessons were scattered across four places (2026-12-05)
 - **What we changed:** this file. Rules stay where they're enforced; the story and the "why" live here.
+
+## Models
+
+### L17. An overnight queue script relaunched the same job (2026-12-06)
+- **What happened:** a coordinator-written queue loop retried `dispatch.sh` until it saw "launched". A resume (`--in`) prints "resumed", so the loop kept resuming the #203 job every minute; two agents ended up working in the same worktree (no conflicting pushes; the duplicate was told to stop).
+- **Why:** the loop matched one success word instead of the script's exit status.
+- **What we changed:** queue loops check `dispatch.sh`'s exit status (or both "launched" and "resumed"), never one word of output. Since #203, the agent count matches by worktree path, so duplicates in one folder are visible.
+- **Where it's enforced:** coordinator habit. *Candidate: a `dispatch.sh --queue` mode with that logic built in.*
+
+### L18. Haiku vs Sonnet overnight trial (2026-12-05/06)
+- **What we did:** every overnight worker ran on Haiku 5.5, with Sonnet reviewers; issue #228 was solved twice in parallel (Haiku #281, Sonnet #280) for a head-to-head.
+- **Results:**
+
+  | Job | Model | CI first try | Review | Notes |
+  |---|---|---|---|---|
+  | #228 TV save race | Haiku (#281) | yes | changes needed (correct 4, tests 5, scope 4, clarity 3) | missed the delete-branch retry; best tests |
+  | #228 TV save race | Sonnet (#280) | yes | approve (5, 4, 5, 4) | added Haiku's extra test; awaiting owner OK to merge |
+  | upload-artifact v7 + minimatch | Haiku (#279) | yes | approve (correct 5, completeness 3) | correctly left minimatch to Dependabot's own PR |
+  | dispatch pulls main | Haiku (#283) | yes | approve (4, 4, 5, 4) | one judgement-call suggestion |
+  | factory fixes rebase/trim | Haiku (#203) | yes | coordinator-checked; tests pass | handled a messy rebase and found a `null` crash |
+
+  All PRs opened within minutes; every CI run passed first time.
+- **Lesson:** Haiku is fast and reliable on mechanical, well-checked work (dependency bumps, small scripts, rebases with tests), and writes good tests. It missed a subtle case in concurrency logic that Sonnet caught. Reviewers stayed on Sonnet throughout.
+- **Rule from here:** Haiku for mechanical jobs with a strong automatic check (dependency bumps, small script/doc changes, copy fixes); Sonnet for logic, data and security; Sonnet (or Opus) for reviewers and verifiers.
+- **Where it's enforced:** `docs/factory.md` Cost controls (model choice).
