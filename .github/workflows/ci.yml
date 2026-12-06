@@ -112,3 +112,6 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+      - name: Forced failure (throwaway check)
+        run: exit 1
