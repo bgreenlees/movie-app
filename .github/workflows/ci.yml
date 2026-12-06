@@ -103,6 +103,9 @@ jobs:
       - name: Run smoke tests
         run: npm run e2e
 
+      - name: Forced failure (throwaway check)
+        run: exit 1
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
