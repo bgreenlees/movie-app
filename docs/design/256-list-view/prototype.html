@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#256 list view prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens copied verbatim from app/globals.css. No new colours. */
+:root{color-scheme:dark;--color-bg: #0b0b0f;
+--color-surface: #15151c;
+--color-surface-2: #1f1f29;
+--color-border: #2e2e3a;
+--color-divider: #71717a;
+--color-text: #f4f4f6;
+--color-muted: #a1a1aa;
+--color-accent: #7c3aed;
+--color-accent-hover: #6d28d9;
+--color-accent-text: #c4b5fd;
+--color-focus: #c4b5fd;
+--color-success: #34d399;
+--color-warning: #fbbf24;
+--color-danger: #f87171;
+--color-love: #fb7185;
+--color-like: #38bdf8;
+--radius-chip:6px;--radius-control:10px;--radius-card:12px;--elevation-card:0 1px 2px rgb(0 0 0 / .3)}
+[data-theme="light"]{
+  color-scheme: light;
+  --color-bg: #f6f6f8;
+  --color-surface: #ffffff;
+  --color-surface-2: #ececf1;
+  --color-border: #d9d9e0;
+  --color-divider: #71717a;
+  --color-text: #18181b;
+  --color-muted: #52525b;
+  --color-accent: #7c3aed;
+  --color-accent-hover: #6d28d9;
+  --color-accent-text: #6d28d9;
+  --color-focus: #6d28d9;
+  --color-success: #047857;
+  --color-warning: #92400e;
+  --color-danger: #b91c1c;
+  --color-love: #e11d48;
+  --color-like: #0369a1;
+  --elevation-card: 0 0 0 1px var(--color-border);
+  --elevation-pop: 0 0 0 1px var(--color-border);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#888;font-family:Lato,-apple-system,sans-serif;color:var(--color-text);padding:16px;display:flex;flex-direction:column;gap:24px;align-items:flex-start}
+.frame{background:var(--color-bg);overflow:hidden}
+.frame .page{min-height:100%}
+.hdr{height:64px;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--color-surface);border-bottom:1px solid var(--color-border)}
+.logo{width:32px;height:24px;border-radius:12px;background:linear-gradient(90deg,#7c3aed 50%,#fb923c 50%)}
+.hdr nav{display:flex;gap:20px;font-size:14px;margin-left:12px}.hdr nav i{font-style:normal;color:var(--color-text)}.hdr nav .act{background:var(--color-accent);color:#fff;padding:6px 12px;border-radius:8px}
+.sbox{border:1px solid var(--color-border);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--color-muted);width:215px}
+.grow{flex:1}
+.body{padding:16px}
+@media(min-width:0){.frame[style*="1280"] .body{padding:24px}}
+h1{font-size:26px;line-height:32px;margin:8px 0 16px;font-weight:700}
+.frame[style*="1280"] h1{font-size:30px;line-height:36px}
+h2{font-size:18px;margin:20px 0 12px}
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.seg{display:flex;border:1px solid var(--color-border);border-radius:8px;overflow:hidden;background:transparent}
+.seg button{font:inherit;font-size:14px;font-weight:700;color:var(--color-text);background:transparent;border:0;padding:0 10px;white-space:nowrap;height:42px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.seg.media button+button{border-left:1px solid var(--color-border)}
+.seg.view button{width:44px;padding:0;color:var(--color-muted)}
+.seg.view button+button{border-left:1px solid var(--color-border)}
+.seg button.on{background:var(--color-accent);color:#fff}
+.filterbtn{font:inherit;font-size:14px;font-weight:700;color:var(--color-text);background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;height:44px;padding:0 16px;display:inline-flex;gap:8px;align-items:center}
+.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr}
+.row{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--color-border);min-width:0}
+.row:first-child{padding-top:0}
+.thumb{text-decoration:none;flex:none;width:80px;aspect-ratio:2/3;border-radius:var(--radius-card);overflow:hidden;background:var(--color-surface-2);box-shadow:var(--elevation-card);display:block;position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.noart{text-decoration:none;display:flex;height:100%;align-items:center;justify-content:center;padding:6px;text-align:center;font-size:12px;line-height:16px;color:var(--color-muted)}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.text{min-width:0}
+.rtitle{margin:0;font-size:15px;line-height:20px;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rtitle a{color:var(--color-text);text-decoration:none}
+.rmeta{margin:2px 0 0;font-size:13px;line-height:18px;color:var(--color-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roverview{display:none;margin:6px 0 0;font-size:14px;line-height:20px;color:var(--color-muted);-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rprov{display:none;margin:8px 0 0;align-items:center;gap:6px;font-size:13px;color:var(--color-muted)}
+.rprov img{width:24px;height:24px;border-radius:var(--radius-chip)}
+.strip{display:grid;grid-template-columns:3fr 1fr 1fr;height:44px;background:var(--color-surface-2);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--elevation-card);touch-action:manipulation}
+.strip.sk{background:var(--color-surface-2);opacity:.6}
+.ratings{display:grid;grid-template-columns:repeat(3,1fr)}
+.cell{border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:inherit;font:inherit;padding:0;position:relative}
+.cell.idle{color:var(--color-muted)}
+.cell.on-text{color:var(--color-text)}.cell.on-like{color:var(--color-like)}.cell.on-love{color:var(--color-love)}
+.cell.queued{background:var(--color-accent);color:#fff}
+.cell.div::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--color-divider)}
+.cell.queued::before{display:none}
+.cell.queued + .cell.div::before{display:none}
+/* focus sample */
+.cap{font-size:12px;line-height:16px;color:var(--color-muted);padding:14px 0 6px;font-weight:700}
+.sheet .cap:first-child{padding-top:0}
+.sk{background:var(--color-surface-2)}
+.skl{height:14px;border-radius:6px;background:var(--color-surface-2);margin-bottom:8px}.w70{width:70%}.w50{width:50%}
+.empty{text-align:center;padding:48px 16px;display:flex;flex-direction:column;gap:8px}.empty p{margin:0;font-size:16px;color:var(--color-muted)}.empty span{font-size:14px;color:var(--color-muted)}
+.phead{display:flex;gap:12px;align-items:center;margin-bottom:16px}.avatar{width:56px;height:56px;border-radius:50%;background:var(--color-surface-2)}
+@media(max-width:600px){.flabel{display:inline}}
+/* 1280: two columns of rows, bigger art, overview and streaming */
+.frame[style*="1280"] .list{grid-template-columns:1fr 1fr;column-gap:32px}
+.frame[style*="1280"] .row{gap:16px;padding:16px 0}
+.frame[style*="1280"] .row:nth-child(-n+2){padding-top:0}
+.frame[style*="1280"] .thumb{width:96px}
+.frame[style*="1280"] .rtitle{font-size:16px;line-height:22px}
+.frame[style*="1280"] .roverview{display:-webkit-box;-webkit-line-clamp:3}
+.frame[style*="1280"] .rprov{display:flex}
+.tlabel{display:none}
+.frame[style*="1280"] .strip{grid-template-columns:3fr 1fr 1.5fr;max-width:400px}
+.frame[style*="1280"] .tlabel{display:inline;font-size:14px;font-weight:700;margin-left:6px}
+.frame[style*="1280"] .cell.div svg{width:16px;height:16px}
+.frame.short{height:auto}
+</style></head>
+<body>
+<section class="frame " id="search-390" style="width:390px"><div class="page"><div class="hdr"><span class="logo"></span><span class="grow"></span></div><div class="body"><h1>Results for "love"</h1>
+  <div class="toolbar">
+    <div class="seg media"><button class="on">Movies</button><button>TV Shows</button></div>
+    <div role="group" aria-label="View" class="seg view">
+      <button aria-pressed="false" aria-label="Grid view" class=""><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+      <button aria-pressed="true" aria-label="List view" class="on"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></button>
+    </div>
+    <span class="grow"></span>
+    <button class="filterbtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span class="flabel">Filter</span></button>
+  </div><ul class="list"><li class="row">
+    <a class="thumb" href="#" aria-label="Love Actually: details"><img src="https://image.tmdb.org/t/p/w185/7QPeVsr9rcFU9Gl90yg0gTOTpVv.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love Actually</a></h3>
+        <p class="rmeta">2003 · Movie · Comedy, Romance</p>
+        <p class="roverview">Eight very different London couples deal with their romantic lives in various loosely interrelated tales all set during a frantic month before Christmas.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love Actually" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="true" aria-label="Love" class="cell on-love"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="true" aria-label="Remove Love Actually from your watchlist" class="cell div queued"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love Actually" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="The Love Hypothesis: details"><img src="https://image.tmdb.org/t/p/w185/vfZxVHextAGC70zrNhS8lsROqP1.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">The Love Hypothesis</a></h3>
+        <p class="rmeta">2026 · Movie · Romance, Comedy</p>
+        <p class="roverview">Olive Smith, a biology PhD candidate, and Dr. Adam Carlsen, a hotshot professor and well-known tyrant, enter into a fake relationship, seeing each of their carefully calculated theories on love get thrown into chaos.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for The Love Hypothesis" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add The Love Hypothesis to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for The Love Hypothesis" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Love of Your Life: details"><img src="https://image.tmdb.org/t/p/w185/dL3Tcv4FU2K85bgnGRBgLjFSrLr.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love of Your Life</a></h3>
+        <p class="rmeta">2026 · Movie · Romance, Drama</p>
+        <p class="roverview">After a chance encounter sparks a sweeping romance, Maya's future is suddenly upended, sending her on an unexpected journey to love and live again.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love of Your Life" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love of Your Life to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love of Your Life" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Love: details"><img src="https://image.tmdb.org/t/p/w185/yz6lmOmsmYuj6AOLG4LIwK5eJZF.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love</a></h3>
+        <p class="rmeta">2015 · Movie · Drama, Romance</p>
+        <p class="roverview">Murphy is an American living in Paris who enters a highly sexually and emotionally charged relationship with the unstable Electra. Unaware of the seismic effect it will have on their relationship, they invite their pretty neighbor into their bed.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Love Me Love Me: details"><img src="https://image.tmdb.org/t/p/w185/jfwHKRHRE2X4NTexdzblaioHH51.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love Me Love Me</a></h3>
+        <p class="rmeta">2026 · Movie · Romance, Drama</p>
+        <p class="roverview">After her brother's death, June moves to Milan for a fresh start, finding comfort in Will, the perfect honor student at her new international school. But when his troubled best friend James—hiding a dangerous life in clandestine MMA fights—sparks a rivalry that quickly turns into irresistible attraction, June must choose between safety and a love that upends everything she thought she wanted.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love Me Love Me" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love Me Love Me to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love Me Love Me" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Thor: Love and Thunder: details"><img src="https://image.tmdb.org/t/p/w185/pIkRyD18kl4FhoCNQuWxWu5cBLM.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Thor: Love and Thunder</a></h3>
+        <p class="rmeta">2022 · Movie · Fantasy, Action</p>
+        <p class="roverview">After his retirement is interrupted by Gorr the God Butcher, a galactic killer who seeks the extinction of the gods, Thor Odinson enlists the help of King Valkyrie, Korg, and ex-girlfriend Jane Foster, who now wields Mjolnir as the Mighty Thor. Together they embark upon a harrowing cosmic adventure to uncover the mystery of the God Butcher’s vengeance and stop him before it’s too late.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Thor: Love and Thunder" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="true" aria-label="Remove Thor: Love and Thunder from your watchlist" class="cell div queued"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Thor: Love and Thunder" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li></ul></div></div></section>
+<section class="frame " id="search-1280" style="width:1280px"><div class="page"><div class="hdr"><span class="logo"></span><b>What's Up Next</b><nav><i class="act">Discover</i><i>What to Watch</i><i>New Releases</i><i>News</i><i>My Movies</i><i>My TV</i><i>Rate</i></nav><span class="grow"></span><span class="sbox">Search titles, people, genres...</span></div><div class="body"><h1>Results for "love"</h1>
+  <div class="toolbar">
+    <div class="seg media"><button class="on">Movies</button><button>TV Shows</button></div>
+    <div role="group" aria-label="View" class="seg view">
+      <button aria-pressed="false" aria-label="Grid view" class=""><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+      <button aria-pressed="true" aria-label="List view" class="on"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></button>
+    </div>
+    <span class="grow"></span>
+    <button class="filterbtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span class="flabel">Filter</span></button>
+  </div><ul class="list"><li class="row">
+    <a class="thumb" href="#" aria-label="Love Actually: details"><img src="https://image.tmdb.org/t/p/w185/7QPeVsr9rcFU9Gl90yg0gTOTpVv.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love Actually</a></h3>
+        <p class="rmeta">2003 · Movie · Comedy, Romance</p>
+        <p class="roverview">Eight very different London couples deal with their romantic lives in various loosely interrelated tales all set during a frantic month before Christmas.</p>
+        <p class="rprov" aria-label="Streaming on Netflix"><img src="https://image.tmdb.org/t/p/w92/rK1KljqmbvO9HQa1PBFLILWah72.png" alt="" title="Netflix"><span>Streaming</span></p>
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love Actually" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="true" aria-label="Love" class="cell on-love"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="true" aria-label="Remove Love Actually from your watchlist" class="cell div queued"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love Actually" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="The Love Hypothesis: details"><img src="https://image.tmdb.org/t/p/w185/vfZxVHextAGC70zrNhS8lsROqP1.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">The Love Hypothesis</a></h3>
+        <p class="rmeta">2026 · Movie · Romance, Comedy</p>
+        <p class="roverview">Olive Smith, a biology PhD candidate, and Dr. Adam Carlsen, a hotshot professor and well-known tyrant, enter into a fake relationship, seeing each of their carefully calculated theories on love get thrown into chaos.</p>
+        <p class="rprov" aria-label="Streaming on Amazon Prime Video"><img src="https://image.tmdb.org/t/p/w92/gMZdpavHmxFNnLpMHwVxfqeux2g.png" alt="" title="Amazon Prime Video"><span>Streaming</span></p>
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for The Love Hypothesis" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add The Love Hypothesis to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for The Love Hypothesis" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Love of Your Life: details"><img src="https://image.tmdb.org/t/p/w185/dL3Tcv4FU2K85bgnGRBgLjFSrLr.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love of Your Life</a></h3>
+        <p class="rmeta">2026 · Movie · Romance, Drama</p>
+        <p class="roverview">After a chance encounter sparks a sweeping romance, Maya's future is suddenly upended, sending her on an unexpected journey to love and live again.</p>
+        <p class="rprov" aria-label="Streaming on Amazon Prime Video"><img src="https://image.tmdb.org/t/p/w92/gMZdpavHmxFNnLpMHwVxfqeux2g.png" alt="" title="Amazon Prime Video"><span>Streaming</span></p>
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love of Your Life" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love of Your Life to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love of Your Life" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Love: details"><img src="https://image.tmdb.org/t/p/w185/yz6lmOmsmYuj6AOLG4LIwK5eJZF.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love</a></h3>
+        <p class="rmeta">2015 · Movie · Drama, Romance</p>
+        <p class="roverview">Murphy is an American living in Paris who enters a highly sexually and emotionally charged relationship with the unstable Electra. Unaware of the seismic effect it will have on their relationship, they invite their pretty neighbor into their bed.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Love Me Love Me: details"><img src="https://image.tmdb.org/t/p/w185/jfwHKRHRE2X4NTexdzblaioHH51.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love Me Love Me</a></h3>
+        <p class="rmeta">2026 · Movie · Romance, Drama</p>
+        <p class="roverview">After her brother's death, June moves to Milan for a fresh start, finding comfort in Will, the perfect honor student at her new international school. But when his troubled best friend James—hiding a dangerous life in clandestine MMA fights—sparks a rivalry that quickly turns into irresistible attraction, June must choose between safety and a love that upends everything she thought she wanted.</p>
+        <p class="rprov" aria-label="Streaming on Amazon Prime Video"><img src="https://image.tmdb.org/t/p/w92/gMZdpavHmxFNnLpMHwVxfqeux2g.png" alt="" title="Amazon Prime Video"><span>Streaming</span></p>
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love Me Love Me" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love Me Love Me to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love Me Love Me" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Thor: Love and Thunder: details"><img src="https://image.tmdb.org/t/p/w185/pIkRyD18kl4FhoCNQuWxWu5cBLM.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Thor: Love and Thunder</a></h3>
+        <p class="rmeta">2022 · Movie · Fantasy, Action</p>
+        <p class="roverview">After his retirement is interrupted by Gorr the God Butcher, a galactic killer who seeks the extinction of the gods, Thor Odinson enlists the help of King Valkyrie, Korg, and ex-girlfriend Jane Foster, who now wields Mjolnir as the Mighty Thor. Together they embark upon a harrowing cosmic adventure to uncover the mystery of the God Butcher’s vengeance and stop him before it’s too late.</p>
+        <p class="rprov" aria-label="Streaming on Disney Plus"><img src="https://image.tmdb.org/t/p/w92/5eZ872CghnHFLB1j8grszbrx0dx.png" alt="" title="Disney Plus"><span>Streaming</span></p>
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Thor: Love and Thunder" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="true" aria-label="Remove Thor: Love and Thunder from your watchlist" class="cell div queued"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Thor: Love and Thunder" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Crazy, Stupid, Love.: details"><img src="https://image.tmdb.org/t/p/w185/p4RafgAPk558muOjnBMHhMArjS2.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Crazy, Stupid, Love.</a></h3>
+        <p class="rmeta">2011 · Movie · Comedy, Drama</p>
+        <p class="roverview">Cal Weaver is living the American dream. He has a good job, a beautiful house, great children and a beautiful wife, named Emily. Cal's seemingly perfect life unravels, however, when he learns that Emily has been unfaithful and wants a divorce. Over 40 and suddenly single, Cal is adrift in the fickle world of dating. Enter, Jacob Palmer, a self-styled player who takes Cal under his wing and teaches him how to be a hit with the ladies.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Crazy, Stupid, Love." class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="true" aria-label="Like" class="cell on-like"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Crazy, Stupid, Love. to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Crazy, Stupid, Love." class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Love & Other Drugs: details"><img src="https://image.tmdb.org/t/p/w185/wZLM2uKJRYNchLmiCIjosX0rXy8.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love & Other Drugs</a></h3>
+        <p class="rmeta">2010 · Movie · Drama, Comedy</p>
+        <p class="roverview">Maggie is an alluring free spirit who won't let anyone – or anything – tie her down. But she meets her match in Jamie, whose relentless and nearly infallible charm serves him well with the ladies and the cutthroat world of pharmaceutical sales. Maggie and Jamie's evolving relationship takes them both by surprise, as they find themselves under the influence of the ultimate drug: love.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love & Other Drugs" class="ratings">
+      <button type="button" aria-pressed="true" aria-label="Didn't like" class="cell on-text"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love & Other Drugs to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love & Other Drugs" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li></ul></div></div></section>
+<section class="frame short" id="toolbar-390-grid" style="width:390px"><div class="page"><div class="body"><h1>Results for "love"</h1>
+  <div class="toolbar">
+    <div class="seg media"><button class="on">Movies</button><button>TV Shows</button></div>
+    <div role="group" aria-label="View" class="seg view">
+      <button aria-pressed="true" aria-label="Grid view" class="on"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+      <button aria-pressed="false" aria-label="List view" class=""><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></button>
+    </div>
+    <span class="grow"></span>
+    <button class="filterbtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span class="flabel">Filter</span></button>
+  </div></div></div></section>
+<section class="frame short" id="toolbar-390-list" style="width:390px"><div class="page"><div class="body"><h1>Results for "love"</h1>
+  <div class="toolbar">
+    <div class="seg media"><button class="on">Movies</button><button>TV Shows</button></div>
+    <div role="group" aria-label="View" class="seg view">
+      <button aria-pressed="false" aria-label="Grid view" class=""><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+      <button aria-pressed="true" aria-label="List view" class="on"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></button>
+    </div>
+    <span class="grow"></span>
+    <button class="filterbtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span class="flabel">Filter</span></button>
+  </div></div></div></section>
+<section class="frame sheet" id="contact-390" style="width:390px"><div class="page"><div class="body"><ul class="list"><li class="cap">Loved + on your watchlist</li><li class="row">
+    <a class="thumb" href="#" aria-label="Love Actually: details"><img src="https://image.tmdb.org/t/p/w185/7QPeVsr9rcFU9Gl90yg0gTOTpVv.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love Actually</a></h3>
+        <p class="rmeta">2003 · Movie · Comedy, Romance</p>
+        <p class="roverview">Eight very different London couples deal with their romantic lives in various loosely interrelated tales all set during a frantic month before Christmas.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love Actually" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="true" aria-label="Love" class="cell on-love"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="true" aria-label="Remove Love Actually from your watchlist" class="cell div queued"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love Actually" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">On your watchlist, not rated</li><li class="row">
+    <a class="thumb" href="#" aria-label="Thor: Love and Thunder: details"><img src="https://image.tmdb.org/t/p/w185/pIkRyD18kl4FhoCNQuWxWu5cBLM.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Thor: Love and Thunder</a></h3>
+        <p class="rmeta">2022 · Movie · Fantasy, Action</p>
+        <p class="roverview">After his retirement is interrupted by Gorr the God Butcher, a galactic killer who seeks the extinction of the gods, Thor Odinson enlists the help of King Valkyrie, Korg, and ex-girlfriend Jane Foster, who now wields Mjolnir as the Mighty Thor. Together they embark upon a harrowing cosmic adventure to uncover the mystery of the God Butcher’s vengeance and stop him before it’s too late.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Thor: Love and Thunder" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="true" aria-label="Remove Thor: Love and Thunder from your watchlist" class="cell div queued"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Thor: Love and Thunder" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">Liked</li><li class="row">
+    <a class="thumb" href="#" aria-label="Crazy, Stupid, Love.: details"><img src="https://image.tmdb.org/t/p/w185/p4RafgAPk558muOjnBMHhMArjS2.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Crazy, Stupid, Love.</a></h3>
+        <p class="rmeta">2011 · Movie · Comedy, Drama</p>
+        <p class="roverview">Cal Weaver is living the American dream. He has a good job, a beautiful house, great children and a beautiful wife, named Emily. Cal's seemingly perfect life unravels, however, when he learns that Emily has been unfaithful and wants a divorce. Over 40 and suddenly single, Cal is adrift in the fickle world of dating. Enter, Jacob Palmer, a self-styled player who takes Cal under his wing and teaches him how to be a hit with the ladies.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Crazy, Stupid, Love." class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="true" aria-label="Like" class="cell on-like"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Crazy, Stupid, Love. to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Crazy, Stupid, Love." class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">Didn't like (no hue, filled)</li><li class="row">
+    <a class="thumb" href="#" aria-label="Love & Other Drugs: details"><img src="https://image.tmdb.org/t/p/w185/wZLM2uKJRYNchLmiCIjosX0rXy8.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love & Other Drugs</a></h3>
+        <p class="rmeta">2010 · Movie · Drama, Comedy</p>
+        <p class="roverview">Maggie is an alluring free spirit who won't let anyone – or anything – tie her down. But she meets her match in Jamie, whose relentless and nearly infallible charm serves him well with the ladies and the cutthroat world of pharmaceutical sales. Maggie and Jamie's evolving relationship takes them both by surprise, as they find themselves under the influence of the ultimate drug: love.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love & Other Drugs" class="ratings">
+      <button type="button" aria-pressed="true" aria-label="Didn't like" class="cell on-text"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love & Other Drugs to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love & Other Drugs" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">Longest title, and a 1964 film (two lines, then cut)</li><li class="row">
+    <a class="thumb" href="#" aria-label="Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb: details"><img src="https://image.tmdb.org/t/p/w185/gHm96BRW4GoI339rF1vYoYTB6Qe.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb</a></h3>
+        <p class="rmeta">1964 · Movie · Comedy, War</p>
+        <p class="roverview">After the insane General Jack D. Ripper initiates a nuclear strike on the Soviet Union, a war room full of politicians, generals and a Russian diplomat all frantically try to stop it.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">Animated</li><li class="row">
+    <a class="thumb" href="#" aria-label="Kung Fu Panda 4: details"><img src="https://image.tmdb.org/t/p/w185/kDp1vUBnMpe8ak4rjgl3cLELqjU.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Kung Fu Panda 4</a></h3>
+        <p class="rmeta">2024 · Movie · Animation, Comedy</p>
+        <p class="roverview">Po is gearing up to become the spiritual leader of his Valley of Peace, but also needs someone to take his place as Dragon Warrior. As such, he will train a new kung fu practitioner for the spot and will encounter a villain called the Chameleon who conjures villains from the past.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Kung Fu Panda 4" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Kung Fu Panda 4 to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Kung Fu Panda 4" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">No poster (real: Death Love)</li><li class="row">
+    <a class="thumb" href="#" aria-label="Death Love: details"><span class="noart">Death Love</span></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Death Love</a></h3>
+        <p class="rmeta">2011 · Movie</p>
+        <p class="roverview">Love is what lies beneath.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Death Love" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Death Love to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Death Love" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">No overview (real: Žně, 1950)</li><li class="row">
+    <a class="thumb" href="#" aria-label="Žně 1950: details"><span class="noart">Žně 1950</span></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Žně 1950</a></h3>
+        <p class="rmeta">1951 · Movie · Documentary</p>
+        
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Žně 1950" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Žně 1950 to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Žně 1950" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">TV, season line like today's grid</li><li class="row">
+    <a class="thumb" href="#" aria-label="Boundless Love: details"><img src="https://image.tmdb.org/t/p/w185/1BQSLOIvjnBzrxkXjX9R0JfHTWI.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Boundless Love</a></h3>
+        <p class="rmeta">S3 · Mar 2025 – now · TV · Drama, Crime</p>
+        <p class="roverview">When he was a little child, Halil İbrahim lost his father due to a blood feud and was exiled to Istanbul. Twenty years later, he returns to his homeland in the Karadeniz region as a handsome, powerful young man. He plans to marry the girl he loves, Yasemin, and start a new life. However, events do not allow this. Halil İbrahim embarks on a journey of revenge, and his life will change completely when he encounters Zeynep from the Leto family.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Boundless Love" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Boundless Love to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Boundless Love" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="cap">TV, animated</li><li class="row">
+    <a class="thumb" href="#" aria-label="Love, Death & Robots: details"><img src="https://image.tmdb.org/t/p/w185/vL5BQvXH96cJzmNK5n7QliQxy90.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love, Death & Robots</a></h3>
+        <p class="rmeta">2019 · TV · Animation, Sci-Fi & Fantasy</p>
+        <p class="roverview">Terrifying creatures, wicked surprises and dark comedy converge in this NSFW anthology of animated stories presented by Tim Miller and David Fincher.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love, Death & Robots" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love, Death & Robots to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love, Death & Robots" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li></ul></div></div></section>
+<section class="frame " id="person-390" style="width:390px"><div class="page"><div class="hdr"><span class="logo"></span><span class="grow"></span></div><div class="body"><div class="phead"><span class="avatar"></span><div><h1 style="margin:0">Tom Hanks</h1><p class="rmeta">Actor</p></div></div>
+  <div class="toolbar">
+    <div class="seg media"><button class="on">Movies</button><button>TV Shows</button></div>
+    <div role="group" aria-label="View" class="seg view">
+      <button aria-pressed="false" aria-label="Grid view" class=""><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+      <button aria-pressed="true" aria-label="List view" class="on"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></button>
+    </div>
+    <span class="grow"></span>
+    <button class="filterbtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span class="flabel">Filter</span></button>
+  </div><h2>Movies with Tom Hanks</h2><ul class="list"><li class="row">
+    <a class="thumb" href="#" aria-label="The Green Mile: details"><img src="https://image.tmdb.org/t/p/w185/8VG8fDNiy50H4FedGwdSVUPoaJe.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">The Green Mile</a></h3>
+        <p class="rmeta">1999 · Movie · Fantasy, Drama</p>
+        <p class="roverview">A supernatural tale set on death row in a Southern prison, where gentle giant John Coffey possesses the mysterious power to heal people's ailments. When the cell block's head guard, Paul Edgecomb, recognizes Coffey's miraculous gift, he tries desperately to help stave off the condemned man's execution.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for The Green Mile" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add The Green Mile to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for The Green Mile" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Toy Story 5: details"><img src="https://image.tmdb.org/t/p/w185/sfQtVlIHljToOwYjhe21KPGzZWK.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Toy Story 5</a></h3>
+        <p class="rmeta">2026 · Movie · Animation, Family</p>
+        <p class="roverview">When Bonnie receives a Lilypad tablet as a gift and becomes obsessed, Buzz, Woody, Jessie and the rest of the gang's jobs become exponentially harder when they have to go head to head with the all-new threat to playtime.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Toy Story 5" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Toy Story 5 to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Toy Story 5" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Forrest Gump: details"><img src="https://image.tmdb.org/t/p/w185/Cw4hIUIAmSYfK9QfaUW5igp9La.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Forrest Gump</a></h3>
+        <p class="rmeta">1994 · Movie · Comedy, Drama</p>
+        <p class="roverview">A man with a low IQ has accomplished great things in his life and been present during significant historic events—in each case, far exceeding what anyone imagined he could do. But despite all he has achieved, his one true love eludes him.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Forrest Gump" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Forrest Gump to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Forrest Gump" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Toy Story: details"><img src="https://image.tmdb.org/t/p/w185/uXDfjJbdP4ijW5hWSBrPrlKpxab.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Toy Story</a></h3>
+        <p class="rmeta">1995 · Movie · Family, Comedy</p>
+        <p class="roverview">Led by Woody, Andy's toys live happily in his room until Andy's birthday brings Buzz Lightyear onto the scene. Afraid of losing his place in Andy's heart, Woody plots against Buzz. But when circumstances separate Buzz and Woody from their owner, the duo eventually learns to put aside their differences.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Toy Story" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Toy Story to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Toy Story" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Saving Private Ryan: details"><img src="https://image.tmdb.org/t/p/w185/uqx37cS8cpHg8U35f9U5IBlrCV3.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Saving Private Ryan</a></h3>
+        <p class="rmeta">1998 · Movie · War, Drama</p>
+        <p class="roverview">As U.S. troops storm the beaches of Normandy, three brothers lie dead on the battlefield, with a fourth trapped behind enemy lines. Ranger captain John Miller and seven men are tasked with penetrating German-held territory and bringing the boy home.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Saving Private Ryan" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Saving Private Ryan to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Saving Private Ryan" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li></ul></div></div></section>
+<section class="frame short2" id="states-390" style="width:390px"><div class="page"><div class="body"><h1>Results for "love"</h1>
+  <div class="toolbar">
+    <div class="seg media"><button class="on">Movies</button><button>TV Shows</button></div>
+    <div role="group" aria-label="View" class="seg view">
+      <button aria-pressed="false" aria-label="Grid view" class=""><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+      <button aria-pressed="true" aria-label="List view" class="on"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></button>
+    </div>
+    <span class="grow"></span>
+    <button class="filterbtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span class="flabel">Filter</span></button>
+  </div><ul class="list"><li class="row"><div class="thumb sk"></div><div class="col"><div class="text"><div class="skl w70"></div><div class="skl w50"></div></div><div class="strip sk"></div></div></li><li class="row"><div class="thumb sk"></div><div class="col"><div class="text"><div class="skl w70"></div><div class="skl w50"></div></div><div class="strip sk"></div></div></li><li class="row"><div class="thumb sk"></div><div class="col"><div class="text"><div class="skl w70"></div><div class="skl w50"></div></div><div class="strip sk"></div></div></li></ul></div></div></section>
+<section class="frame short" id="empty-390" style="width:390px"><div class="page"><div class="body"><h1>Results for "zzzxq"</h1>
+  <div class="toolbar">
+    <div class="seg media"><button class="on">Movies</button><button>TV Shows</button></div>
+    <div role="group" aria-label="View" class="seg view">
+      <button aria-pressed="false" aria-label="Grid view" class=""><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+      <button aria-pressed="true" aria-label="List view" class="on"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></button>
+    </div>
+    <span class="grow"></span>
+    <button class="filterbtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span class="flabel">Filter</span></button>
+  </div><div class="empty"><p>No results for "zzzxq"</p><span>Try a different spelling, or search for a person or a genre.</span></div></div></div></section>
+<section class="frame " id="tv-1280" style="width:1280px"><div class="page"><div class="hdr"><span class="logo"></span><b>What's Up Next</b><nav><i class="act">Discover</i><i>What to Watch</i><i>New Releases</i><i>News</i><i>My Movies</i><i>My TV</i><i>Rate</i></nav><span class="grow"></span><span class="sbox">Search titles, people, genres...</span></div><div class="body"><h1>Results for "love"</h1>
+  <div class="toolbar">
+    <div class="seg media"><button class="on">Movies</button><button>TV Shows</button></div>
+    <div role="group" aria-label="View" class="seg view">
+      <button aria-pressed="false" aria-label="Grid view" class=""><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layout-grid" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+      <button aria-pressed="true" aria-label="List view" class="on"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></button>
+    </div>
+    <span class="grow"></span>
+    <button class="filterbtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span class="flabel">Filter</span></button>
+  </div><ul class="list"><li class="row">
+    <a class="thumb" href="#" aria-label="Boundless Love: details"><img src="https://image.tmdb.org/t/p/w185/1BQSLOIvjnBzrxkXjX9R0JfHTWI.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Boundless Love</a></h3>
+        <p class="rmeta">2023 · TV · Drama, Crime</p>
+        <p class="roverview">When he was a little child, Halil İbrahim lost his father due to a blood feud and was exiled to Istanbul. Twenty years later, he returns to his homeland in the Karadeniz region as a handsome, powerful young man. He plans to marry the girl he loves, Yasemin, and start a new life. However, events do not allow this. Halil İbrahim embarks on a journey of revenge, and his life will change completely when he encounters Zeynep from the Leto family.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Boundless Love" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Boundless Love to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Boundless Love" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="The Love Boat: details"><img src="https://image.tmdb.org/t/p/w185/fnsnazlj2bt3Fuj0pJ7wBPmuMLO.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">The Love Boat</a></h3>
+        <p class="rmeta">1977 · TV · Drama, Comedy</p>
+        <p class="roverview">Passengers who search for romantic nights aboard a beautiful ship travelling to tropical or mysterious countries, decide to pass their vacation aboard the "Love Boat", where Gopher, Dr. Bricker, Isaac, Julie, and Captain Stubing try their best to please them, and sometimes help them fall in love. Things are not always so easy, but in the end, love wins.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for The Love Boat" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add The Love Boat to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for The Love Boat" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Love, American Style: details"><img src="https://image.tmdb.org/t/p/w185/vlih2QuZmKgKyIrnobz0RJwLLnL.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Love, American Style</a></h3>
+        <p class="rmeta">1969 · TV · Comedy</p>
+        <p class="roverview">An anthology comedy series featuring a line up of different celebrity guest stars appearing in anywhere from one, two, three, and four short stories or vignettes within an hour about versions of love and romance.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Love, American Style" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Love, American Style to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Love, American Style" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li><li class="row">
+    <a class="thumb" href="#" aria-label="Big Love: details"><img src="https://image.tmdb.org/t/p/w185/38aaxDXz4qim9M85VTzpUecKlq9.jpg" alt="" loading="eager"></a>
+    <div class="col">
+      <div class="text">
+        <h3 class="rtitle"><a href="#">Big Love</a></h3>
+        <p class="rmeta">2006 · TV · Drama</p>
+        <p class="roverview">The story of Bill Henrickson and his life in suburban Salt Lake City, balancing the needs of his three wives -- Barb, Nicki and Margene-- their seven kids, three new houses and the opening of his newest hardware store. When disturbing news arrives about Bill's father, he is forced to reconnect with his polygamist parents who live on a fundamentalist compound in rural Utah.</p>
+        
+      </div>
+      <div class="strip">
+    <div role="group" aria-label="Your rating for Big Love" class="ratings">
+      <button type="button" aria-pressed="false" aria-label="Didn't like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-down" aria-hidden="true"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></svg></button><button type="button" aria-pressed="false" aria-label="Like" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up" aria-hidden="true"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></svg></button><button type="button" aria-pressed="false" aria-label="Love" class="cell idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg></button>
+    </div>
+    <button type="button" aria-pressed="false" aria-label="Add Big Love to your watchlist" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+    <button type="button" aria-label="Watch the trailer for Big Love" class="cell div idle"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg><span class="tlabel">Trailer</span></button>
+  </div>
+    </div>
+  </li></ul></div></div></section>
+</body></html>
