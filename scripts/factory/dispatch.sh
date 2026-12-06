@@ -60,7 +60,11 @@ import json, sys
 try: agents = json.load(sys.stdin)["result"]["agents"]
 except Exception: sys.exit()
 def name(a):
-    w = a.get("workspace"); p = w.get("path", "") if isinstance(w, dict) else str(w)
+    # Match by worktree path (after "::" in worktreeId): display names are "#N task · role" now.
+    wid = a.get("worktreeId") or ""
+    p = wid.split("::", 1)[1] if "::" in wid else ""
+    if not p:
+        w = a.get("workspace"); p = w.get("path", "") if isinstance(w, dict) else str(w or "")
     return p.rstrip("/").split("/")[-1]
 for a in agents:
     if a.get("state") == "working" and name(a) not in ("movie-app", "main"): print(name(a))') || true
