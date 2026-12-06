@@ -24,8 +24,8 @@ Entry format: **What happened** · **Why** · **What we changed** · **Where it'
 ### L2. Agents branched from a stale local `main` (2026-11-27)
 - **What happened:** a worker built on code ~30 PRs old.
 - **Why:** new worktrees branch from the local main checkout, which hadn't been pulled.
-- **What we changed:** `git -C ~/orca/movie-app pull --ff-only` before every dispatch.
-- **Where it's enforced:** runbook habit (coordinator). *Candidate for automation in `dispatch.sh`.*
+- **What we changed:** `git -C ~/orca/movie-app pull --ff-only` before every dispatch, now done by the script.
+- **Where it's enforced:** `dispatch.sh` (`sync_main`) fast-forwards the main checkout before it creates any new worktree. It stops with a message if that checkout is not on `main` or cannot fast-forward. Skipped for `--in` resumes and `--dry-run`. `scripts/factory/dispatch.test.sh` checks it with a fake `git` (#277).
 
 ### L3. Two coordinators double-launched the same issue (2026-11-28)
 - **Why:** two coordinator sessions open at once.

@@ -10,6 +10,7 @@
 #   --note   extra instructions appended to the brief
 #   --dry-run  print the brief and the launch plan, launch nothing
 #   --in NAME  resume in an EXISTING worktree (e.g. after an interruption) instead of creating one
+#   (before creating a worktree the main checkout is fast-forwarded: `git pull --ff-only`; skipped for --in and --dry-run)
 #   (every launch also sets the Orca display name `#<issue> <task> · <role>`, issue/PR links and status in-progress)
 #   --force    launch even if MAX_AGENTS (default 4) or MAX_OPUS (default 1) are already working, or usage.sh gate refuses
 #              (the gate reserves this launch's typical cost; see USAGE_COST_* below)
@@ -41,6 +42,24 @@ while [ $# -gt 0 ]; do
 done
 [[ $ISSUE =~ ^[0-9]+$ ]] || die "issue must be a number"
 [ -z "$PR" ] || [[ $PR =~ ^[0-9]+$ ]] || die "--pr must be a number"
+
+# Fast-forward the main checkout (the repo's primary worktree) before a new worktree branches
+# from it, so no agent builds on stale code (docs/factory-learnings.md, L2). Refuses loudly
+# rather than guessing: a checkout that is not on main, or cannot fast-forward, stops the dispatch.
+sync_main() {
+  local main branch
+  main=$(git worktree list --porcelain | awk '/^worktree /{print $2; exit}')
+  [ -n "$main" ] || { echo "dispatch: can't find the main checkout (git worktree list)" >&2; return 1; }
+  branch=$(git -C "$main" branch --show-current)
+  if [ "$branch" != main ]; then
+    echo "dispatch: the main checkout ($main) is on '${branch:-a detached HEAD}', not main, so it can't be updated. Run: git -C \"$main\" switch main" >&2
+    return 1
+  fi
+  if ! git -C "$main" pull --ff-only --quiet; then
+    echo "dispatch: can't fast-forward the main checkout ($main) to origin/main: it has local commits or has diverged. Look with: git -C \"$main\" status && git -C \"$main\" log --oneline origin/main..main" >&2
+    return 1
+  fi
+}
 
 ROOT=$(git rev-parse --show-toplevel)
 ROLE_FILE="$ROOT/.claude/agents/$ROLE.md"
@@ -146,6 +165,9 @@ echo "dispatch: $NAME  model=$MODEL  port=$PORT  agents-working=${WORKING:-0}/$M
 echo "dispatch: label=\"$LABEL\"  issue=#$ISSUE${PR:+  pr=#$PR}  status=in-progress"
 if [ $DRY -eq 1 ]; then echo "----- brief -----"; cat "$BRIEF"; exit 0; fi
 echo "$MODEL" > "$BRIEF_DIR/$NAME.model"
+
+# A new worktree branches from main, so bring the main checkout up to date first (not for --in: no new worktree).
+if [ -z "$IN" ]; then sync_main || exit 1; fi
 
 if [ -n "$IN" ]; then
   WT=$(git worktree list --porcelain | awk '/^worktree /{print $2}' | grep -E "/$IN\$" | head -1)
