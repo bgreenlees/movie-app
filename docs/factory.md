@@ -72,11 +72,11 @@ The coordinator is the long-lived session on `main`. It's also the most expensiv
 | Command | What it does |
 |---|---|
 | `dispatch.sh <issue> <role> [--model M] [--pr N] [--note T] [--dry-run]` | Builds the standard brief (role file + issue + safety rules + other open PRs), picks a per-issue port (3200 + issue % 700) and launches the agent in its own Orca worktree. With `--pr N` it checks out the PR head first. Also names the worktree `#<issue> <task> · <role>`, links the issue (and PR) and sets status `in-progress` (see Naming and status). |
-| `wait-pr.sh <issue>... [--interval S]` | Waits (run in background) until a PR that `Closes #N` has a finished `ci` check. As soon as the PR is open it runs `status.sh` so the worktree shows the PR and `in-review`. |
+| `wait-pr.sh <issue>... [--interval S]` | Waits (run in background) until **every** listed issue has a PR that `Closes #N` with a finished `ci` check; prints one line per issue as each finishes. As soon as a PR is open it runs `status.sh` so the worktree shows the PR and `in-review`. `wait-pr.test.sh` checks it with a fake `gh`. |
 | `status.sh <issue> <status> [--pr N] [--dry-run]` | Sets the Orca status (and PR link) on every worktree working that issue (`worker-<issue>`, `reviewer-<issue>-pr<N>`, …). Never `nereid` or `lead-*`. |
 | `cleanup.sh <pr> [--dry-run]` | Removes a finished PR's worktrees. Only when no agent is running in it, it has no uncommitted changes, and its work is merged (or it's a read-only reviewer/verifier). Prints what it removed and skipped. |
 | `relabel.sh [--dry-run]` | One-off: puts existing worktrees on the naming scheme. |
-| `send.sh <worktree> "<subject>" <file>` | Sends follow-up instructions (e.g. review findings) to the agent in that worktree. |
+| `send.sh <worktree> "<subject>" <file>` | Sends follow-up instructions (e.g. review findings) to the agent in that worktree. `<worktree>` is the exact folder name, matched by worktree path (so `worker-167` never hits `worker-167-2`). `send.test.sh` checks this with a fake `orca`. |
 | `board.sh <number> "<Stage>" ["<Area>"]` | Moves an issue/PR on the **progress board** (https://github.com/users/bgreenlees/projects/1): In progress on dispatch, In review when its PR opens, Waiting on you for owner decisions, Done on merge or close. Refuses to put a PR in Waiting on you; moving an issue there adds the `owner-action` label. |
 | `board.sh --sweep [--dry-run]` | Moves every card whose issue or PR is closed, merged or not, to Done. `scripts/factory/board.test.sh` checks both modes against a fake `gh`. |
 | `prod-check.sh [--since 15m] [--wait]` | Checks the live site for server errors. With `--wait` it waits for the production deploy of `origin/main` to succeed, then reads production request logs (HTTP 5xx) and runtime error logs through the Vercel CLI. Prints one verdict line: `prod-check: OK, 0 errors in 15m` or `prod-check: 3 × 500 on /api/rate/queue: <first error>`. Exit 0 = OK, 1 = errors, 2 = couldn't check (deploy failed, CLI/log failure: never read as OK). Read-only; never touches production env vars or the database. `--self-test` runs the verdict logic on canned data. |
@@ -150,7 +150,7 @@ Agent time is the factory's main cost, and usage credits can run out mid-task (i
 - **A Verifier is no longer needed to re-check the core flows above.** Verifiers only check what the smoke tests can't: a **new or changed screen** the tests don't cover, visual design and layout (spacing, mobile, dark/light), and anything depending on real TMDB data, real streaming services or Google sign-in.
 - **A PR that adds or changes a core flow must update the smoke tests in the same PR.** A smoke-test failure is a real regression until proven otherwise: fix the app, don't loosen the test.
 - Keep it small: smoke tests check "does it work end to end". Logic edge cases belong in Vitest.
-- Branch protection currently requires only `ci`. The owner should also mark `e2e` as a required check (Settings → Branches), or the gate is advisory.
+- Branch protection requires both `ci` and `e2e` (checked with `gh api repos/bgreenlees/movie-app/branches/main/protection/required_status_checks`). If either is removed, the gate is advisory again.
 
 ## Visual (screenshot) tests
 
@@ -174,7 +174,7 @@ Workers kept stopping right after `/security-review` without opening a PR (#150,
 - Workers no longer run `/security-review`; the Reviewer's security pass covers it.
 
 ## Security layers
-1. **Automated** (GitHub): secret scanning + push protection, Dependabot alerts + security updates, CodeQL, and the `ci` check required by branch protection (enforced for admins).
+1. **Automated** (GitHub): secret scanning + push protection, Dependabot alerts + security updates, CodeQL, and the `ci` and `e2e` checks required by branch protection (enforced for admins).
 2. **Every PR**: the Reviewer's security checklist, plus `/security-review` (run by the Reviewer, not the worker) when a PR touches auth, API routes, Prisma or env handling.
 3. **Periodic**: a Researcher-run security audit of the whole app, and again before major launches (e.g. the iOS app).
 
